@@ -1,0 +1,32 @@
+# The teaching approaches used by the stage 02 tests. Loaded into
+#   https://learning-platform.example/graph/approaches
+# Approaches are shared by every pack. Once an approach has been used, its
+# settings never change: a different combination is a new approach.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+approach:worked-example-first a lp:TeachingApproach ;
+    skos:prefLabel "Worked example first, small steps, explained directly" ;
+    lp:startsFrom lp:ConcreteFirst ;
+    lp:stepSize lp:SmallSteps ;
+    lp:dialogueStyle lp:Direct ;
+    lp:usesInterestAnalogies false ;
+    lp:usesContrastingCases false ;
+    lp:usesErroneousExamples false ;
+    lp:interleavingDose lp:LightInterleaving ;
+    lp:pacing lp:SteadyPace ;
+    lp:sessionLength lp:ShortSession .
+
+approach:socratic-contrast a lp:TeachingApproach ;
+    skos:prefLabel "Rule first, Socratic, with contrasting and erroneous examples" ;
+    lp:startsFrom lp:AbstractFirst ;
+    lp:stepSize lp:LargeSteps ;
+    lp:dialogueStyle lp:Socratic ;
+    lp:usesInterestAnalogies true ;
+    lp:usesContrastingCases true ;
+    lp:usesErroneousExamples true ;
+    lp:interleavingDose lp:HeavyInterleaving ;
+    lp:pacing lp:FastPace ;
+    lp:sessionLength lp:MediumSession .

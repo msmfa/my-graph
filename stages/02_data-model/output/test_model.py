@@ -6,16 +6,17 @@ Run from the workspace root:
     uv run pyright stages/02_data-model/output
 
 The tests load the fixtures into named graphs the way GraphDB will hold them,
-then run every check the model defines:
+then run every check the model defines over the graphs named-graphs.md says
+each check may see:
 
-* ``shapes.ttl`` (SHACL) on the pack graph and on the learner graph;
-* each query in ``queries/pack-checks``, ``queries/publish-checks`` and
-  ``queries/learner-checks``. A check query returns one row per problem, with
-  the offending node in ``?node``.
+* ``shapes.ttl`` (SHACL);
+* each query in ``queries/pack-checks``, ``queries/publish-checks``,
+  ``queries/learner-checks`` and ``queries/learner-pack-checks``. A check
+  query returns one row per problem, with the offending node in ``?node``.
 
-The good fixture must pass all of them. Each file in ``fixtures/broken`` is
-added to the good fixture and must fail exactly the check it was written for,
-and nothing else.
+The good fixtures must pass all of them. Each file in ``fixtures/broken`` is
+added to the good fixtures and must fail exactly the checks listed for it
+here, and nothing else.
 """
 
 from __future__ import annotations
@@ -49,11 +50,17 @@ XSD_NS = Namespace("http://www.w3.org/2001/XMLSchema#")
 PACK = BASE + "pack/fixture-differentiation/"
 LEARNER_ID = "l-7f3k9q2m"
 LEARNER = BASE + "learner/" + LEARNER_ID
+OTHER_LEARNER = BASE + "learner/l-2b8d4w6x"
 PACK_GRAPH = URIRef(BASE + "graph/pack/fixture-differentiation/0.1.0")
-LEARNER_GRAPH = URIRef(BASE + "graph/learner/l-7f3k9q2m")
+PROPOSED_GRAPH = URIRef(BASE + "graph/proposed/fixture-differentiation")
+APPROACHES_GRAPH = URIRef(BASE + "graph/approaches")
+LEARNER_GRAPH = URIRef(BASE + "graph/learner/" + LEARNER_ID)
 CATALOG_GRAPH = URIRef(BASE + "graph/catalog")
 
 SHAPES = "shapes"
+MIN_COUNT = SH.MinCountConstraintComponent
+MAX_COUNT = SH.MaxCountConstraintComponent
+ONE_OF = SH.OrConstraintComponent
 
 GraphKind = Kind["pack", "learner"]
 
@@ -66,9 +73,12 @@ GraphKind = Kind["pack", "learner"]
 def load_dataset(broken: str | None = None, into: GraphKind = "pack") -> Dataset:
     """The good fixtures in their named graphs, plus one broken file if asked."""
     ds = Dataset()
-    ds.graph(PACK_GRAPH).parse(FIXTURES / "good" / "pack.ttl", format="turtle")
-    ds.graph(LEARNER_GRAPH).parse(FIXTURES / "good" / "learner.ttl", format="turtle")
-    ds.graph(CATALOG_GRAPH).parse(FIXTURES / "good" / "catalog.ttl", format="turtle")
+    good = FIXTURES / "good"
+    ds.graph(PACK_GRAPH).parse(good / "pack.ttl", format="turtle")
+    ds.graph(APPROACHES_GRAPH).parse(good / "approaches.ttl", format="turtle")
+    ds.graph(PROPOSED_GRAPH).parse(good / "proposed.ttl", format="turtle")
+    ds.graph(LEARNER_GRAPH).parse(good / "learner.ttl", format="turtle")
+    ds.graph(CATALOG_GRAPH).parse(good / "catalog.ttl", format="turtle")
     if broken is not None:
         target = PACK_GRAPH if into == "pack" else LEARNER_GRAPH
         ds.graph(target).parse(FIXTURES / "broken" / f"{broken}.ttl", format="turtle")
@@ -168,8 +178,8 @@ def query_findings(data: Graph, folder: str) -> set[Finding]:
 
 
 def pack_findings(ds: Dataset) -> set[Finding]:
-    """Everything wrong with the published pack graph."""
-    pack = as_default_graph(ds, PACK_GRAPH)
+    """Everything wrong with the published pack, read with the approaches graph."""
+    pack = as_default_graph(ds, PACK_GRAPH, APPROACHES_GRAPH)
     return (
         shacl_findings(pack)
         | query_findings(pack, "pack-checks")
@@ -178,13 +188,18 @@ def pack_findings(ds: Dataset) -> set[Finding]:
 
 
 def learner_findings(ds: Dataset) -> set[Finding]:
-    """Everything wrong with the learner graph."""
+    """Everything wrong with the learner graph, alone and against the pack."""
     learner = as_default_graph(ds, LEARNER_GRAPH)
-    return shacl_findings(learner) | query_findings(learner, "learner-checks")
+    with_pack = as_default_graph(ds, LEARNER_GRAPH, PACK_GRAPH, APPROACHES_GRAPH)
+    return (
+        shacl_findings(learner)
+        | query_findings(learner, "learner-checks")
+        | query_findings(with_pack, "learner-pack-checks")
+    )
 
 
 # --------------------------------------------------------------------------
-# The good fixture conforms
+# The good fixtures conform
 # --------------------------------------------------------------------------
 
 
@@ -198,10 +213,46 @@ def test_good_learner_passes_every_check() -> None:
 
 def test_good_pack_is_the_size_the_contract_asks_for() -> None:
     pack = load_dataset().graph(PACK_GRAPH)
-    assert len(set(pack.subjects(RDF.type, LP.Concept))) == 8
-    assert len(set(pack.subjects(RDF.type, LP.Misconception))) >= 8
-    assert len(set(pack.subjects(RDF.type, LP.Question))) >= 8
-    assert len(set(pack.subjects(RDF.type, LP.Source))) >= 2
+    assert len(instances(pack, LP.Concept)) == 8
+    assert len(instances(pack, LP.Misconception)) >= 8
+    assert len(instances(pack, LP.Question)) >= 8
+    assert len(instances(pack, LP.Source)) >= 2
+
+
+def test_every_mastered_concept_has_the_evidence_the_spec_asks_for() -> None:
+    """The fixture learner must tell a story the spec allows.
+
+    Mastered means explained, applied to a new case, and still right on a
+    spaced review weeks later, so each mastered concept needs an Explain
+    attempt, a Transfer attempt and two attempts at least three weeks apart.
+    """
+    ds = load_dataset()
+    world = as_default_graph(ds, LEARNER_GRAPH, PACK_GRAPH)
+    mastered = 0
+    for estimate in instances(world, LP.MasteryEstimate):
+        flags = [world.value(estimate, flag) for flag in (LP.canExplain, LP.canApply, LP.canRetain)]
+        if not all(isinstance(flag, Literal) and flag.toPython() for flag in flags):
+            continue
+        mastered += 1
+        concept = world.value(estimate, LP.forConcept)
+        kinds: set[Node] = set()
+        times: list[datetime] = []
+        for attempt in world.objects(estimate, LP.evidence):
+            question = world.value(attempt, LP.about)
+            if question is None or (question, LP.assesses, concept) not in world:
+                continue
+            assert world.value(attempt, XAPI.success) == Literal(True)
+            kind = world.value(question, LP.questionType)
+            assert kind is not None
+            kinds.add(kind)
+            when = world.value(attempt, XAPI.timeStamp)
+            assert isinstance(when, Literal)
+            moment = when.toPython()
+            assert isinstance(moment, datetime)
+            times.append(moment)
+        assert {LP.Explain, LP.Transfer} <= kinds, estimate
+        assert (max(times) - min(times)).days >= 21, estimate
+    assert mastered == 3
 
 
 # --------------------------------------------------------------------------
@@ -218,7 +269,7 @@ def learner_shape(node: str, path: URIRef) -> Finding:
 
 
 PACK_CASES: dict[str, set[Finding]] = {
-    # The six rules the stage contract names.
+    # The rules the stage contract names.
     "prerequisite-cycle": {
         Finding("prerequisite-cycles", PACK + "concept/power-rule"),
         Finding("prerequisite-cycles", PACK + "concept/differentiating-polynomials"),
@@ -237,7 +288,7 @@ PACK_CASES: dict[str, set[Finding]] = {
     "missing-source": {
         pack_shape("misconception/unsourced", PROV.wasDerivedFrom),
     },
-    # Further rules the model enforces.
+    # Further rules about content.
     "prerequisite-self-loop": {
         Finding("prerequisite-cycles", PACK + "concept/power-rule"),
     },
@@ -246,12 +297,6 @@ PACK_CASES: dict[str, set[Finding]] = {
     },
     "source-is-not-a-source": {
         pack_shape("misconception/badly-sourced", PROV.wasDerivedFrom),
-    },
-    "unreviewed-content": {
-        Finding("unreviewed-content", PACK + "misconception/only-drafted"),
-    },
-    "rejected-content": {
-        Finding("unreviewed-content", PACK + "misconception/rejected"),
     },
     "misspelt-property": {
         pack_shape("concept/rational-powers", LP.require),
@@ -265,8 +310,17 @@ PACK_CASES: dict[str, set[Finding]] = {
     "material-without-blocks": {
         pack_shape("material/empty", LP.hasBlock),
     },
+    "block-without-material": {
+        pack_shape("material/nothing/block/1", MIN_COUNT),
+    },
     "wrong-answer-without-question": {
-        pack_shape("question/nobody/wrong/1", SH.MinCountConstraintComponent),
+        pack_shape("question/nobody/wrong/1", MIN_COUNT),
+    },
+    "wrong-answer-in-two-questions": {
+        pack_shape("question/power-rule-recall/wrong/1", MAX_COUNT),
+    },
+    "wrong-answer-is-correct": {
+        Finding("wrong-answer-is-correct", PACK + "question/power-rule-recall/wrong/3"),
     },
     "duplicate-block-order": {
         Finding("duplicate-block-order", PACK + "material/power-rule-worked-example/block/3"),
@@ -274,48 +328,143 @@ PACK_CASES: dict[str, set[Finding]] = {
     },
     "topic-cycle": {
         Finding("topic-cycles", PACK + "topic/differentiation"),
+        Finding("topic-cycles", PACK + "topic/rates-of-change"),
         Finding("topic-cycles", PACK + "topic/finding-derivatives"),
     },
     "two-packs-in-one-graph": {
         Finding("several-packs", BASE + "pack/fixture-differentiation"),
         Finding("several-packs", BASE + "pack/another-pack"),
     },
+    # Review: nothing reaches a learner unless a person accepted it.
+    "unreviewed-content": {
+        Finding("unreviewed-content", PACK + "misconception/only-drafted"),
+    },
+    "rejected-content": {
+        Finding("unreviewed-content", PACK + "misconception/rejected"),
+    },
+    "review-by-software": {
+        pack_shape("activity/review-by-model", PROV.wasAssociatedWith),
+    },
+    "review-without-draft": {
+        pack_shape("activity/review-of-nothing", PROV.wasInformedBy),
+    },
+    # Privacy: no learner data, and no free-form data, in a pack graph.
     "learner-data-in-pack-graph": {
         Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z"),
         Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z/attempt/1"),
     },
+    "foreign-type-on-pack-node": {
+        Finding("pack-graph-strays", PACK + "agent/reviewer-a"),
+    },
+    "bare-skos-concept": {
+        Finding("pack-graph-strays", PACK + "concept/loose-idea"),
+    },
+    "agent-holding-learner-data": {
+        Finding("pack-graph-strays", LEARNER),
+        pack_shape(LEARNER, FOAF.name),
+        pack_shape(LEARNER, LP.ageBand),
+        pack_shape(LEARNER, LP.statedInterest),
+        pack_shape(LEARNER, MIN_COUNT),  # no activity names this "agent"
+    },
+    "free-standing-agent": {
+        pack_shape("agent/some-school", RDFS.comment),
+        pack_shape("agent/some-school", MIN_COUNT),  # no activity names it
+    },
+    "pack-points-at-a-learner": {
+        Finding("pack-graph-strays", PACK + "activity/draft"),
+        pack_shape("activity/draft", PROV.wasAssociatedWith),
+        pack_shape(LEARNER, RDFS.label),
+    },
+    "untyped-node-in-pack-graph": {
+        Finding("pack-graph-strays", PACK + "note/1"),
+    },
 }
 
 LEARNER_CASES: dict[str, set[Finding]] = {
-    # The sixth rule the stage contract names.
+    # The rule the stage contract names.
     "learner-disallowed-field": {
         learner_shape("", FOAF.name),
         learner_shape("", SCHEMA.birthDate),
     },
-    # Further rules the model enforces.
+    # Further privacy rules.
     "under-13-age-band": {
         learner_shape("", LP.ageBand),
     },
     "inferred-accommodation": {
         learner_shape("/accommodation/2", LP.setBy),
     },
-    "wrong-attempt-without-error-type": {
-        learner_shape("/attempt/5", SH.OrConstraintComponent),
-    },
-    "probability-out-of-range": {
-        learner_shape("/mastery/rational-powers", LP.probability),
-    },
-    "duplicate-mastery-estimate": {
-        Finding("duplicate-learner-state", LEARNER + "/mastery/power-rule"),
-        Finding("duplicate-learner-state", LEARNER + "/mastery/power-rule-again"),
+    "accommodation-without-learner": {
+        learner_shape("/accommodation/90", MIN_COUNT),
     },
     "stray-node-in-learner-graph": {
         Finding("learner-graph-strays", LEARNER + "/note/1"),
         Finding("learner-graph-strays", LEARNER + "/contact/1"),
     },
+    "foreign-type-on-learner-node": {
+        Finding("learner-graph-strays", LEARNER + "/attempt/1"),
+    },
     "second-learner-in-graph": {
         Finding("several-learners", LEARNER),
-        Finding("several-learners", BASE + "learner/l-2b8d4w6x"),
+        Finding("several-learners", OTHER_LEARNER),
+    },
+    "node-outside-the-learner": {
+        Finding("learner-iris", OTHER_LEARNER + "/attempt/1"),
+    },
+    "pointer-into-another-learner": {
+        Finding("learner-iris", LEARNER + "/attempt/97"),
+        learner_shape("/attempt/97", LP.about),
+        Finding("dangling-references", LEARNER + "/attempt/97"),
+    },
+    "reference-outside-the-pack": {
+        learner_shape("/decision/90", LP.forConcept),
+        learner_shape("/decision/90", LP.chosenApproach),
+        Finding("dangling-references", LEARNER + "/decision/90"),
+    },
+    # Further rules about what the engine records.
+    "dangling-references": {
+        Finding("dangling-references", LEARNER + "/attempt/96"),
+        Finding("dangling-references", LEARNER + "/mastery/fixture-differentiation/ghost"),
+    },
+    "misattributed-misconception": {
+        Finding("misattributed-misconceptions", LEARNER + "/attempt/95"),
+    },
+    "wrong-attempt-without-error-type": {
+        learner_shape("/attempt/90", ONE_OF),
+    },
+    "slip-with-misconception": {
+        learner_shape("/attempt/91", ONE_OF),
+    },
+    "conceptual-error-without-misconception": {
+        learner_shape("/attempt/92", ONE_OF),
+    },
+    "right-answer-with-error-type": {
+        learner_shape("/attempt/93", ONE_OF),
+    },
+    "right-answer-with-misconception": {
+        learner_shape("/attempt/94", ONE_OF),
+    },
+    "probability-out-of-range": {
+        learner_shape("/mastery/fixture-differentiation/rational-powers", LP.probability),
+    },
+    "duplicate-mastery-estimate": {
+        Finding("duplicate-learner-state", LEARNER + "/mastery/fixture-differentiation/power-rule"),
+        Finding(
+            "duplicate-learner-state",
+            LEARNER + "/mastery/fixture-differentiation/power-rule-again",
+        ),
+    },
+    "duplicate-memory-state": {
+        Finding("duplicate-learner-state", LEARNER + "/memory/fixture-differentiation/power-rule"),
+        Finding(
+            "duplicate-learner-state",
+            LEARNER + "/memory/fixture-differentiation/power-rule-again",
+        ),
+    },
+    "correction-without-concept": {
+        learner_shape("/correction/90", ONE_OF),
+    },
+    "chosen-approach-as-alternative": {
+        learner_shape("/decision/3", LP.alternative),
     },
 }
 
@@ -323,6 +472,7 @@ LEARNER_CASES: dict[str, set[Finding]] = {
 def test_every_broken_fixture_has_a_test() -> None:
     on_disk = {path.stem for path in (FIXTURES / "broken").glob("*.ttl")}
     assert on_disk == set(PACK_CASES) | set(LEARNER_CASES)
+    assert not set(PACK_CASES) & set(LEARNER_CASES)
 
 
 @pytest.mark.parametrize("name", sorted(PACK_CASES))
@@ -339,15 +489,58 @@ def test_broken_learner_fixture_fails_only_its_own_check(name: str) -> None:
     assert pack_findings(ds) == set()
 
 
-def test_drafted_content_is_fine_until_it_is_published() -> None:
-    """The proposed graph uses the same shapes and graph checks as a pack.
+REVIEWED_KINDS = ("Topic", "Concept", "Misconception", "Question", "TeachingMaterial")
 
-    Only the publish check tells drafted and reviewed content apart.
+
+@pytest.mark.parametrize("kind", REVIEWED_KINDS)
+def test_no_kind_of_content_is_published_unreviewed(kind: str) -> None:
+    ds = load_dataset()
+    pack = ds.graph(PACK_GRAPH)
+    item = instances(pack, LP[kind])[0]
+    pack.set((item, PROV.wasGeneratedBy, URIRef(PACK + "activity/draft")))
+    assert pack_findings(ds) == {Finding("unreviewed-content", str(item))}
+
+
+def test_learner_address_must_be_built_from_the_pseudonymous_id() -> None:
+    ds = load_dataset()
+    ds.graph(LEARNER_GRAPH).set((URIRef(LEARNER), LP.pseudonymousId, Literal("l-someoneelse1")))
+    assert learner_findings(ds) == {Finding("learner-iris", LEARNER)}
+
+
+def test_text_that_looks_like_a_learner_address_is_only_text() -> None:
+    """What a learner types, or what a pack says, is never read as a pointer."""
+    looks_like_a_pointer = Literal(OTHER_LEARNER + "/attempt/1")
+    ds = load_dataset()
+    ds.graph(LEARNER_GRAPH).set((URIRef(LEARNER + "/attempt/1"), XAPI.response, looks_like_a_pointer))
+    ds.graph(PACK_GRAPH).set((URIRef(PACK + "source/specification"), LP.passage, looks_like_a_pointer))
+    assert learner_findings(ds) == set()
+    assert pack_findings(ds) == set()
+
+
+# --------------------------------------------------------------------------
+# The proposed-content graph
+# --------------------------------------------------------------------------
+
+
+def test_drafted_content_is_checked_with_the_live_pack_and_held_back_until_reviewed() -> None:
+    """A draft adds to a pack, so it is read together with the live pack.
+
+    It must pass the shapes and the pack checks like published content. Only
+    the publish check tells drafted and reviewed content apart.
     """
-    proposed = as_default_graph(load_dataset("unreviewed-content"), PACK_GRAPH)
-    assert shacl_findings(proposed) == set()
-    assert query_findings(proposed, "pack-checks") == set()
-    assert query_findings(proposed, "publish-checks") != set()
+    ds = load_dataset()
+    world = as_default_graph(ds, PROPOSED_GRAPH, PACK_GRAPH, APPROACHES_GRAPH)
+    assert shacl_findings(world) == set()
+    assert query_findings(world, "pack-checks") == set()
+    assert query_findings(world, "publish-checks") == {
+        Finding("unreviewed-content", PACK + "question/power-rule-apply")
+    }
+
+
+def test_a_draft_alone_is_not_a_whole_pack() -> None:
+    """Why the proposed graph is never checked by itself: it points at the pack."""
+    alone = as_default_graph(load_dataset(), PROPOSED_GRAPH)
+    assert pack_shape("question/power-rule-apply", LP.assesses) in shacl_findings(alone)
 
 
 # --------------------------------------------------------------------------
@@ -390,17 +583,17 @@ def learner_map(ds: Dataset) -> dict[str, MapRow]:
     return result
 
 
+def at(month: int, day: int, hour: int, minute: int) -> datetime:
+    return datetime(2026, month, day, hour, minute, tzinfo=UTC)
+
+
 EXPECTED_MAP: dict[str, MapRow] = {
     # Mastered: can explain, apply and retain.
-    "gradient-of-a-curve": MapRow(Decimal("0.97"), mastered=True, ready=False),
-    "first-principles": MapRow(Decimal("0.95"), mastered=True, ready=False),
-    "power-rule": MapRow(
-        Decimal("0.96"), mastered=True, ready=False, next_review=datetime(2026, 11, 23, 16, 20, tzinfo=UTC)
-    ),
+    "gradient-of-a-curve": MapRow(Decimal("0.97"), True, False, at(12, 19, 16, 2)),
+    "first-principles": MapRow(Decimal("0.95"), True, False, at(12, 10, 16, 3)),
+    "power-rule": MapRow(Decimal("0.96"), True, False, at(12, 23, 16, 4)),
     # Started but shaky; its one prerequisite is mastered, so it is ready to learn.
-    "differentiating-polynomials": MapRow(
-        Decimal("0.62"), mastered=False, ready=True, next_review=datetime(2026, 11, 14, 16, 15, tzinfo=UTC)
-    ),
+    "differentiating-polynomials": MapRow(Decimal("0.62"), False, True, at(11, 13, 16, 6)),
     # Not started; its one prerequisite is mastered.
     "rational-powers": MapRow(None, mastered=False, ready=True),
     # Two prerequisites, only one of them mastered: not ready.
@@ -412,6 +605,10 @@ EXPECTED_MAP: dict[str, MapRow] = {
 }
 
 
+def estimate_of(concept: str) -> URIRef:
+    return URIRef(f"{LEARNER}/mastery/fixture-differentiation/{concept}")
+
+
 def test_learner_map_shows_mastery_and_readiness() -> None:
     assert learner_map(load_dataset()) == EXPECTED_MAP
 
@@ -419,9 +616,8 @@ def test_learner_map_shows_mastery_and_readiness() -> None:
 def test_learner_map_opens_concepts_when_the_last_prerequisite_is_mastered() -> None:
     ds = load_dataset()
     learner = ds.graph(LEARNER_GRAPH)
-    estimate = URIRef(LEARNER + "/mastery/differentiating-polynomials")
     for flag in (LP.canExplain, LP.canApply, LP.canRetain):
-        learner.set((estimate, flag, Literal(True)))
+        learner.set((estimate_of("differentiating-polynomials"), flag, Literal(True)))
 
     after = learner_map(ds)
 
@@ -434,27 +630,13 @@ def test_learner_map_opens_concepts_when_the_last_prerequisite_is_mastered() -> 
 
 def test_learner_map_needs_all_three_kinds_of_evidence() -> None:
     """Mastered means explain, apply and retain; any one missing is not mastered."""
-    estimate = URIRef(LEARNER + "/mastery/power-rule")
     for flag in (LP.canExplain, LP.canApply, LP.canRetain):
         ds = load_dataset()
-        ds.graph(LEARNER_GRAPH).set((estimate, flag, Literal(False)))
+        ds.graph(LEARNER_GRAPH).set((estimate_of("power-rule"), flag, Literal(False)))
         after = learner_map(ds)
         assert not after["power-rule"].mastered
+        assert after["power-rule"].ready
         assert not after["rational-powers"].ready
-
-
-def test_learner_map_reads_booleans_by_value() -> None:
-    """ "1" is as true as "true"; a store may hold either spelling."""
-    ds = load_dataset()
-    learner = ds.graph(LEARNER_GRAPH)
-    for estimate in list(learner.subjects(RDF.type, LP.MasteryEstimate)):
-        for flag in (LP.canExplain, LP.canApply, LP.canRetain):
-            value = learner.value(estimate, flag)
-            assert isinstance(value, Literal)
-            spelling = "1" if value.toPython() else "0"
-            learner.set((estimate, flag, Literal(spelling, datatype=XSD_NS.boolean)))
-    assert learner_findings(ds) == set()
-    assert learner_map(ds) == EXPECTED_MAP
 
 
 def test_learner_map_for_a_new_learner_offers_only_the_starting_concept() -> None:
@@ -472,6 +654,12 @@ def test_learner_map_for_a_new_learner_offers_only_the_starting_concept() -> Non
 
 
 def test_deleting_a_learner_is_dropping_one_graph() -> None:
+    """True of the fixtures here; the checks make it true of any data.
+
+    ``pack-graph-strays`` refuses anything in a pack graph that sits at or
+    points at a learner's address, and ``learner-iris`` keeps a learner graph
+    from pointing at another learner (see the broken fixtures).
+    """
     ds = load_dataset()
     assert any(LEARNER_ID in str(term) for quad in ds.quads() for term in quad)
 
@@ -480,11 +668,6 @@ def test_deleting_a_learner_is_dropping_one_graph() -> None:
     left = [quad for quad in ds.quads() if any(LEARNER_ID in str(term) for term in quad)]
     assert left == []
     assert pack_findings(ds) == set()
-
-
-def test_pack_graph_never_points_into_a_learner_graph() -> None:
-    pack = load_dataset().graph(PACK_GRAPH)
-    assert not [t for t in pack if any((BASE + "learner/") in str(term) for term in t)]
 
 
 def test_catalog_names_the_live_pack_graph() -> None:
@@ -557,6 +740,15 @@ def declared_terms(ontology: Graph) -> set[URIRef]:
     }
 
 
+def properties(ontology: Graph) -> set[URIRef]:
+    return {
+        p
+        for kind in PROPERTY_TYPES
+        for p in ontology.subjects(RDF.type, kind)
+        if isinstance(p, URIRef)
+    }
+
+
 def test_spec_classes_are_declared_on_the_vocabulary_the_spec_names() -> None:
     ontology = load_turtle("ontology.ttl")
     for name, parent in SPEC_CLASSES.items():
@@ -606,7 +798,7 @@ def test_nothing_uses_a_term_the_ontology_does_not_declare() -> None:
     for query in sorted(QUERIES.rglob("*.rq")):
         text = query.read_text(encoding="utf-8")
         used[query.name] = {LP[name] for name in re.findall(r"\blp:([A-Za-z0-9]+)", text)}
-    assert len(used) > 5
+    assert len(used) > 15
     for where, terms in used.items():
         assert terms - declared == set(), f"{where} uses undeclared terms"
 
@@ -615,188 +807,439 @@ def test_good_fixtures_use_every_class_and_property() -> None:
     """If the fixtures skip a term, no test proves the model can hold it."""
     ontology = load_turtle("ontology.ttl")
     ds = load_dataset()
-    world = as_default_graph(ds, PACK_GRAPH, LEARNER_GRAPH, CATALOG_GRAPH)
-
+    world = as_default_graph(ds, PACK_GRAPH, APPROACHES_GRAPH, LEARNER_GRAPH, CATALOG_GRAPH)
     instantiated = {o for o in world.objects(None, RDF.type) if isinstance(o, URIRef)}
     assert data_classes(ontology) - instantiated == set()
-
-    properties = {
-        p
-        for kind in PROPERTY_TYPES
-        for p in ontology.subjects(RDF.type, kind)
-        if isinstance(p, URIRef)
-    }
     used = {p for p in world.predicates() if isinstance(p, URIRef)}
-    assert properties - used == set()
+    assert properties(ontology) - used == set()
 
 
 # --------------------------------------------------------------------------
-# The shapes cover the ontology
+# The shapes say what this list says
 # --------------------------------------------------------------------------
+#
+# Written by hand from the spec, not read from shapes.ttl: if a rule is
+# dropped from the shapes, or a field is added, this list no longer matches.
+# For each kind of thing: every field it may hold, and how many values.
+#
+#   "1"   exactly one      "1+"  one or more
+#   "?"   none or one      "*"   any number
+
+PROVENANCE = {"prov:wasDerivedFrom": "1+", "prov:wasGeneratedBy": "1"}
+AGENT = {"rdfs:label": "1"}
+
+EXPECTED_FIELDS: dict[str, dict[str, str]] = {
+    "lp:SubjectPack": {"skos:prefLabel": "1", "lp:slug": "1", "lp:version": "1"},
+    "lp:Topic": {
+        "skos:prefLabel": "1",
+        "skos:inScheme": "1",
+        "skos:broader": "?",
+        **PROVENANCE,
+    },
+    "lp:Concept": {
+        "skos:prefLabel": "1",
+        "skos:definition": "1",
+        "skos:inScheme": "1",
+        "skos:broader": "1+",
+        "lp:requires": "*",
+        **PROVENANCE,
+    },
+    "lp:Misconception": {
+        "skos:prefLabel": "1",
+        "skos:definition": "1",
+        "lp:misconceptionOf": "1",
+        **PROVENANCE,
+    },
+    "lp:Question": {
+        "lp:prompt": "1",
+        "lp:correctAnswer": "1",
+        "lp:difficulty": "1",
+        "lp:questionType": "1",
+        "lp:assesses": "1+",
+        "lp:hasWrongAnswer": "*",
+        **PROVENANCE,
+    },
+    "lp:WrongAnswer": {"lp:answerText": "1", "lp:reveals": "*"},
+    "lp:TeachingMaterial": {
+        "lp:teaches": "1",
+        "lp:using": "1",
+        "lp:materialType": "1",
+        "lp:hasBlock": "1+",
+        **PROVENANCE,
+    },
+    "lp:ContentBlock": {"lp:blockOrder": "1", "lp:blockKind": "1", "lp:blockBody": "1"},
+    "lp:TeachingApproach": {
+        "skos:prefLabel": "1",
+        "lp:startsFrom": "1",
+        "lp:stepSize": "1",
+        "lp:dialogueStyle": "1",
+        "lp:usesInterestAnalogies": "1",
+        "lp:usesContrastingCases": "1",
+        "lp:usesErroneousExamples": "1",
+        "lp:interleavingDose": "1",
+        "lp:pacing": "1",
+        "lp:sessionLength": "1",
+    },
+    "lp:Source": {"lp:citation": "1", "lp:licence": "1", "lp:passage": "1"},
+    "lp:DraftingActivity": {"prov:wasAssociatedWith": "1+", "prov:endedAtTime": "1"},
+    "lp:ReviewActivity": {
+        "prov:wasAssociatedWith": "1+",
+        "prov:endedAtTime": "1",
+        "prov:wasInformedBy": "1+",
+        "lp:decision": "1",
+    },
+    "prov:Person": AGENT,
+    "prov:SoftwareAgent": AGENT,
+    "prov:Organization": AGENT,
+    # The whole of what privacy.md lets a learner graph say about a person.
+    "lp:Learner": {
+        "lp:pseudonymousId": "1",
+        "lp:ageBand": "1",
+        "lp:statedInterest": "*",
+        "lp:accommodation": "*",
+    },
+    "lp:Accommodation": {"lp:accommodationType": "1", "lp:setBy": "1", "lp:setAt": "1"},
+    "lp:Attempt": {
+        "lp:by": "1",
+        "lp:about": "1",
+        "lp:during": "?",
+        "xapi:timeStamp": "1",
+        "xapi:response": "1",
+        "xapi:success": "1",
+        "xapi:duration": "1",
+        "lp:confidence": "?",
+        "lp:hintsUsed": "1",
+        "lp:explanationScore": "?",
+        "lp:errorType": "?",
+        "lp:showedMisconception": "*",
+    },
+    "lp:MasteryEstimate": {
+        "lp:forLearner": "1",
+        "lp:forConcept": "1",
+        "lp:probability": "1",
+        "lp:canExplain": "1",
+        "lp:canApply": "1",
+        "lp:canRetain": "1",
+        "lp:estimatedAt": "1",
+        "lp:evidence": "*",
+    },
+    "lp:MemoryState": {
+        "lp:forLearner": "1",
+        "lp:forConcept": "1",
+        "lp:stability": "1",
+        "lp:memoryDifficulty": "1",
+        "lp:lastReviewedAt": "?",
+        "lp:nextReviewAt": "1",
+    },
+    "lp:Decision": {
+        "lp:forLearner": "1",
+        "lp:forConcept": "1",
+        "lp:chosenApproach": "1",
+        "lp:alternative": "*",
+        "lp:propensity": "?",
+        "lp:why": "1",
+        "lp:reward": "?",
+        "prov:endedAtTime": "1",
+    },
+    "lp:ProfileCorrection": {
+        "lp:forLearner": "1",
+        "lp:forConcept": "?",
+        "lp:correctionKind": "1",
+        "lp:statement": "1",
+        "lp:correctedAt": "1",
+    },
+}
+
+PREFIXES: dict[str, str] = {
+    "lp": str(LP),
+    "skos": str(SKOS),
+    "prov": str(PROV),
+    "rdfs": str(RDFS),
+    "xapi": str(XAPI),
+}
 
 
-def shape_targets(shapes: Graph) -> set[Node]:
-    return set(shapes.objects(None, SH.targetClass))
+def short(term: Node) -> str:
+    text = str(term)
+    for prefix, namespace in PREFIXES.items():
+        if text.startswith(namespace):
+            return f"{prefix}:{text.removeprefix(namespace)}"
+    return text
 
 
-def test_every_concrete_class_has_a_closed_shape() -> None:
+def full(name: str) -> URIRef:
+    prefix, local = name.split(":", 1)
+    return URIRef(PREFIXES[prefix] + local)
+
+
+def how_many(shapes: Graph, field: Node) -> str:
+    least = shapes.value(field, SH.minCount)
+    most = shapes.value(field, SH.maxCount)
+    required = least is not None and int(str(least)) == 1
+    single = most is not None and int(str(most)) == 1
+    assert least is None or required, "a count this list cannot express"
+    assert most is None or single, "a count this list cannot express"
+    if required:
+        return "1" if single else "1+"
+    return "?" if single else "*"
+
+
+def fields_in_shapes(shapes: Graph) -> dict[str, dict[str, str]]:
+    found: dict[str, dict[str, str]] = {}
+    for shape, target in shapes.subject_objects(SH.targetClass):
+        fields: dict[str, str] = {}
+        for field in shapes.objects(shape, SH.property):
+            path = shapes.value(field, SH.path)
+            if isinstance(path, URIRef):
+                assert short(path) not in fields, f"{shape} lists {path} twice"
+                fields[short(path)] = how_many(shapes, field)
+        found[short(target)] = fields
+    return found
+
+
+def test_shapes_hold_exactly_the_fields_listed_here() -> None:
+    assert fields_in_shapes(load_turtle("shapes.ttl")) == EXPECTED_FIELDS
+
+
+def test_every_shape_is_closed() -> None:
+    shapes = load_turtle("shapes.ttl")
+    targeting = set(shapes.subjects(SH.targetClass, None))
+    assert len(targeting) == 20
+    for shape in targeting:
+        assert (shape, SH.closed, Literal(True)) in shapes, f"{shape} must be closed"
+        ignored = shapes.value(shape, SH.ignoredProperties)
+        assert ignored is not None
+        assert list(shapes.items(ignored)) == [RDF.type], f"{shape} may ignore rdf:type only"
+
+
+def test_every_class_and_property_of_the_ontology_has_a_shape() -> None:
     """Data of a class with no shape would go in unchecked."""
     ontology = load_turtle("ontology.ttl")
-    shapes = load_turtle("shapes.ttl")
-    assert data_classes(ontology) - shape_targets(shapes) == set()
-    for shape in shapes.subjects(SH.targetClass, None):
-        assert (shape, SH.closed, Literal(True)) in shapes, f"{shape} must be closed"
-
-
-def test_every_property_is_constrained_by_a_shape() -> None:
-    ontology = load_turtle("ontology.ttl")
-    shapes = load_turtle("shapes.ttl")
-    properties = {
-        p
-        for kind in PROPERTY_TYPES
-        for p in ontology.subjects(RDF.type, kind)
-        if isinstance(p, URIRef)
-    }
-    paths = set(shapes.objects(None, SH.path))
+    targets = {full(name) for name in EXPECTED_FIELDS}
+    assert data_classes(ontology) - targets == set()
+    constrained = {full(path) for fields in EXPECTED_FIELDS.values() for path in fields}
     # The catalog graph is not validated by shapes: it holds one kind of triple.
-    assert properties - paths == {LP.liveGraph}
+    assert properties(ontology) - constrained == {LP.liveGraph}
 
 
 def test_each_fixed_list_in_the_shapes_matches_the_ontology() -> None:
-    """Every sh:in list names exactly the declared members of one value class."""
+    """A fixed list names declared members of one value class.
+
+    It names all of them, except where a rule narrows the list on purpose
+    (the error types allowed for a wrong answer that is not conceptual).
+    """
     ontology = load_turtle("ontology.ttl")
     shapes = load_turtle("shapes.ttl")
     lists = list(shapes.objects(None, SH["in"]))
-    assert len(lists) >= 10
+    assert len(lists) >= 15
+    whole = 0
     for head in lists:
         allowed = set(shapes.items(head))
         kinds = {kind for value in allowed for kind in ontology.objects(value, RDF.type)}
-        kinds.discard(OWL.NamedIndividual)
         assert len(kinds) == 1, f"a fixed list mixes value classes: {sorted(map(str, allowed))}"
         (kind,) = kinds
-        assert allowed == set(ontology.subjects(RDF.type, kind))
+        members = set(ontology.subjects(RDF.type, kind))
+        if allowed == members:
+            whole += 1
+        else:
+            assert allowed == {LP.Slip, LP.Unclassified}
+    assert whole == len(lists) - 1
 
 
 # --------------------------------------------------------------------------
-# Every field rule in the shapes bites
+# Every field rule bites
 # --------------------------------------------------------------------------
 #
-# The broken fixtures above cover the rules worth a named example. The tests
-# below go through every field of every shape, so that no constraint in
-# shapes.ttl is there untested: take a conforming node from the good fixture,
-# spoil one field, and the validator must object to exactly that field.
+# For every field in the list above: take a conforming node from the good
+# fixtures, spoil that one field, and the validator must object to exactly
+# that field, for the right reason.
 
 
 @dataclass(frozen=True)
 class FieldRule:
-    """One field of one shape, with a conforming node to spoil."""
+    """One field of one kind of thing, with a conforming node to spoil."""
 
     graph: URIRef
     node: URIRef
     path: URIRef
-    required: bool
-    single: bool
+    count: str
 
     def __str__(self) -> str:
-        return f"{self.node.rsplit('/', 2)[-2]}/{self.node.rsplit('/', 1)[-1]}:{self.path}"
+        return f"{short(self.node).rsplit('/', 2)[-2]}:{short(self.path)}"
+
+
+def holder(ds: Dataset, kind: URIRef, path: URIRef | None = None) -> tuple[URIRef, URIRef]:
+    """A fixture node of this kind (with this field set), and the graph it is in."""
+    for name in (PACK_GRAPH, APPROACHES_GRAPH, LEARNER_GRAPH):
+        for node in instances(ds.graph(name), kind):
+            if path is None or (node, path, None) in ds.graph(name):
+                return name, node
+    raise AssertionError(f"no fixture node of kind {kind} has {path}")
 
 
 def field_rules() -> list[FieldRule]:
-    shapes = load_turtle("shapes.ttl")
     ds = load_dataset()
     rules: list[FieldRule] = []
-    for shape, target in sorted(shapes.subject_objects(SH.targetClass), key=str):
-        for field in shapes.objects(shape, SH.property):
-            path = shapes.value(field, SH.path)
-            if not isinstance(path, URIRef):
-                continue  # inverse paths have their own broken fixture
-            least = shapes.value(field, SH.minCount)
-            most = shapes.value(field, SH.maxCount)
-            # A conforming node of this class that has the field set.
-            holder = next(
-                (
-                    (name, node)
-                    for name in (PACK_GRAPH, LEARNER_GRAPH)
-                    for node in instances(ds.graph(name), target)
-                    if (node, path, None) in ds.graph(name)
-                ),
-                None,
-            )
-            assert holder is not None, f"no fixture node has {path} for {target}"
-            rules.append(
-                FieldRule(
-                    graph=holder[0],
-                    node=holder[1],
-                    path=path,
-                    required=least is not None and int(str(least)) >= 1,
-                    single=most is not None and int(str(most)) == 1,
-                )
-            )
+    for kind, fields in EXPECTED_FIELDS.items():
+        if kind == "prov:Organization":
+            continue  # same shape as the other agents; the fixtures have no organisation
+        for path, count in fields.items():
+            graph, node = holder(ds, full(kind), full(path))
+            rules.append(FieldRule(graph, node, full(path), count))
     return rules
 
 
 FIELD_RULES = field_rules()
 NONSENSE = Literal("2020", datatype=XSD_NS.gYear)
+COUNT_RULES = {str(MIN_COUNT), str(MAX_COUNT)}
 
 
-def spoiled(rule: FieldRule) -> tuple[Dataset, Graph]:
-    ds = load_dataset()
-    return ds, ds.graph(rule.graph)
+def world_of(ds: Dataset, graph: URIRef) -> Graph:
+    """The graphs a node's own graph is validated with."""
+    if graph == LEARNER_GRAPH:
+        return as_default_graph(ds, LEARNER_GRAPH)
+    return as_default_graph(ds, PACK_GRAPH, APPROACHES_GRAPH)
 
 
-def test_field_rules_cover_the_shapes() -> None:
-    assert len(FIELD_RULES) > 90
-    assert len({rule.path for rule in FIELD_RULES}) > 60
-
-
-COUNT_RULES = {str(SH.MinCountConstraintComponent), str(SH.MaxCountConstraintComponent)}
-
-
-def broken_rules(ds: Dataset, rule: FieldRule) -> set[str]:
+def broken_rules(ds: Dataset, graph: URIRef, node: URIRef, path: URIRef) -> set[str]:
     """Which rules the spoiled field broke, by SHACL constraint component."""
     return {
         result.rule
-        for result in shacl_results(as_default_graph(ds, rule.graph))
-        if result.node == str(rule.node) and result.where == str(rule.path)
+        for result in shacl_results(world_of(ds, graph))
+        if result.node == str(node) and result.where == str(path)
     }
+
+
+def test_field_rules_cover_the_model() -> None:
+    assert len(FIELD_RULES) == sum(len(fields) for fields in EXPECTED_FIELDS.values()) - 1
+    assert len(FIELD_RULES) > 100
 
 
 @pytest.mark.parametrize("rule", FIELD_RULES, ids=str)
 def test_a_wrong_kind_of_value_is_refused(rule: FieldRule) -> None:
-    ds, graph = spoiled(rule)
+    ds = load_dataset()
+    graph = ds.graph(rule.graph)
     graph.remove((rule.node, rule.path, None))
     graph.add((rule.node, rule.path, NONSENSE))
     # Refused for what the value is, not for how many values there are.
-    assert broken_rules(ds, rule) - COUNT_RULES != set()
+    assert broken_rules(ds, rule.graph, rule.node, rule.path) - COUNT_RULES != set()
 
 
-@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.required], ids=str)
+@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.count in ("1", "1+")], ids=str)
 def test_a_missing_required_field_is_refused(rule: FieldRule) -> None:
-    ds, graph = spoiled(rule)
-    graph.remove((rule.node, rule.path, None))
-    assert str(SH.MinCountConstraintComponent) in broken_rules(ds, rule)
+    ds = load_dataset()
+    ds.graph(rule.graph).remove((rule.node, rule.path, None))
+    assert str(MIN_COUNT) in broken_rules(ds, rule.graph, rule.node, rule.path)
 
 
-@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.single], ids=str)
+@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.count in ("1", "?")], ids=str)
 def test_a_second_value_for_a_single_field_is_refused(rule: FieldRule) -> None:
-    ds, graph = spoiled(rule)
+    ds = load_dataset()
+    graph = ds.graph(rule.graph)
     assert len(list(graph.objects(rule.node, rule.path))) == 1
     graph.add((rule.node, rule.path, NONSENSE))
-    assert str(SH.MaxCountConstraintComponent) in broken_rules(ds, rule)
+    assert str(MAX_COUNT) in broken_rules(ds, rule.graph, rule.node, rule.path)
 
 
-def test_every_kind_of_node_refuses_a_field_it_does_not_list() -> None:
-    shapes = load_turtle("shapes.ttl")
-    unknown = LP.notAField
-    targets = sorted(shape_targets(shapes), key=str)
-    assert len(targets) >= 19
-    for target in targets:
-        ds = load_dataset()
-        name, node = next(
-            (name, node)
-            for name in (PACK_GRAPH, LEARNER_GRAPH)
-            for node in instances(ds.graph(name), target)
-        )
-        ds.graph(name).add((node, unknown, Literal("anything")))
-        found = shacl_findings(as_default_graph(ds, name))
-        assert found == {Finding(SHAPES, str(node), str(unknown))}, target
+@pytest.mark.parametrize("kind", [k for k in EXPECTED_FIELDS if k != "prov:Organization"])
+def test_every_kind_of_node_refuses_a_field_it_does_not_list(kind: str) -> None:
+    ds = load_dataset()
+    graph, node = holder(ds, full(kind))
+    ds.graph(graph).add((node, LP.notAField, Literal("anything")))
+    assert shacl_findings(world_of(ds, graph)) == {Finding(SHAPES, str(node), str(LP.notAField))}
+
+
+# --------------------------------------------------------------------------
+# Every value rule bites
+# --------------------------------------------------------------------------
+#
+# Values of the right type that the model still refuses: out of range, too
+# long, the wrong pattern, an address outside the pack. Written by hand, so
+# that loosening a range or a pattern in shapes.ttl fails a test.
+
+
+def text(value: str) -> Literal:
+    return Literal(value)
+
+
+def number(value: str) -> Literal:
+    return Literal(value, datatype=XSD_NS.decimal)
+
+
+def whole(value: int) -> Literal:
+    return Literal(value)
+
+
+BAD_VALUES: list[tuple[str, str, Node]] = [
+    ("lp:SubjectPack", "lp:slug", text("Fixture Differentiation")),
+    ("lp:SubjectPack", "lp:slug", text("fixture-differentiation\n")),
+    ("lp:SubjectPack", "lp:version", text("1.0")),
+    ("lp:SubjectPack", "lp:version", text("0.1.0\n")),
+    ("lp:SubjectPack", "skos:prefLabel", text("")),
+    ("lp:Concept", "skos:prefLabel", text("")),
+    ("lp:Concept", "skos:definition", text("")),
+    ("lp:Question", "lp:prompt", text("")),
+    ("lp:Question", "lp:correctAnswer", text("")),
+    ("lp:Question", "lp:difficulty", whole(0)),
+    ("lp:Question", "lp:difficulty", whole(6)),
+    ("lp:WrongAnswer", "lp:answerText", text("")),
+    ("lp:ContentBlock", "lp:blockOrder", whole(0)),
+    ("lp:ContentBlock", "lp:blockKind", text("Worked Step")),
+    ("lp:ContentBlock", "lp:blockKind", text("text\n")),
+    ("lp:ContentBlock", "lp:blockBody", text("")),
+    ("lp:Source", "lp:citation", text("")),
+    ("lp:Source", "lp:licence", text("")),
+    ("lp:Source", "lp:passage", text("")),
+    ("prov:Person", "rdfs:label", text("")),
+    ("lp:Learner", "lp:pseudonymousId", text("alex.example@school.example")),
+    ("lp:Learner", "lp:pseudonymousId", text("Alex Example")),
+    ("lp:Learner", "lp:pseudonymousId", text("l-short")),
+    ("lp:Learner", "lp:pseudonymousId", text("l-7f3k9q2m\n")),
+    ("lp:Learner", "lp:statedInterest", text("")),
+    ("lp:Learner", "lp:statedInterest", text("x" * 61)),
+    ("lp:Attempt", "lp:about", URIRef("urn:something:else")),
+    ("lp:Attempt", "lp:about", URIRef(OTHER_LEARNER + "/attempt/1")),
+    ("lp:Attempt", "lp:confidence", number("-0.1")),
+    ("lp:Attempt", "lp:confidence", number("1.1")),
+    ("lp:Attempt", "lp:hintsUsed", whole(-1)),
+    ("lp:Attempt", "lp:explanationScore", number("-0.1")),
+    ("lp:Attempt", "lp:explanationScore", number("1.1")),
+    ("lp:Attempt", "lp:showedMisconception", URIRef("urn:diagnosis:something")),
+    ("lp:MasteryEstimate", "lp:probability", number("-0.1")),
+    ("lp:MasteryEstimate", "lp:probability", number("1.1")),
+    ("lp:MasteryEstimate", "lp:forConcept", URIRef("mailto:someone@school.example")),
+    ("lp:MemoryState", "lp:stability", number("0")),
+    ("lp:MemoryState", "lp:memoryDifficulty", number("0.9")),
+    ("lp:MemoryState", "lp:memoryDifficulty", number("10.1")),
+    ("lp:Decision", "lp:chosenApproach", URIRef(PACK + "concept/power-rule")),
+    ("lp:Decision", "lp:alternative", URIRef("urn:condition:something")),
+    ("lp:Decision", "lp:propensity", number("0")),
+    ("lp:Decision", "lp:propensity", number("1.1")),
+    ("lp:Decision", "lp:why", text("")),
+    ("lp:ProfileCorrection", "lp:forConcept", URIRef("urn:something:else")),
+    ("lp:ProfileCorrection", "lp:statement", text("")),
+    ("lp:ProfileCorrection", "lp:statement", text("x" * 501)),
+]
+
+
+def bad_value_id(case: tuple[str, str, Node]) -> str:
+    return f"{case[0]}.{case[1]}={str(case[2])[:24]!r}"
+
+
+@pytest.mark.parametrize("case", BAD_VALUES, ids=bad_value_id)
+def test_a_value_the_model_does_not_allow_is_refused(case: tuple[str, str, Node]) -> None:
+    kind, path, bad = case
+    ds = load_dataset()
+    graph, node = holder(ds, full(kind), full(path))
+    ds.graph(graph).remove((node, full(path), None))
+    ds.graph(graph).add((node, full(path), bad))
+    assert broken_rules(ds, graph, node, full(path)) - COUNT_RULES != set()
+
+
+def test_a_float_is_not_a_decimal() -> None:
+    """Numbers are xsd:decimal. A Python float would be stored as xsd:double."""
+    ds = load_dataset()
+    ds.graph(LEARNER_GRAPH).set((estimate_of("power-rule"), LP.probability, Literal(0.96)))
+    assert learner_findings(ds) == {
+        Finding(SHAPES, str(estimate_of("power-rule")), str(LP.probability))
+    }

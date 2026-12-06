@@ -1,7 +1,7 @@
 # A small, made-up differentiation pack used only by the stage 02 tests.
 # It is loaded into the pack-version graph
 #   https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0
-# and must pass every check. Nothing here is real published content.
+# and, read together with the approaches graph, must pass every check. Nothing here is real published content.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .
 @prefix lp:   <https://learning-platform.example/ontology#> .
@@ -23,17 +23,23 @@ pack:fixture-differentiation a lp:SubjectPack, skos:ConceptScheme ;
 
 <topic/differentiation> a lp:Topic, skos:Concept ;
     skos:prefLabel "Differentiation" ;
-    skos:inScheme pack:fixture-differentiation .
+    skos:inScheme pack:fixture-differentiation;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
 
 <topic/finding-derivatives> a lp:Topic, skos:Concept ;
     skos:prefLabel "Finding derivatives" ;
     skos:broader <topic/differentiation> ;
-    skos:inScheme pack:fixture-differentiation .
+    skos:inScheme pack:fixture-differentiation;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
 
 <topic/using-derivatives> a lp:Topic, skos:Concept ;
     skos:prefLabel "Using derivatives" ;
     skos:broader <topic/differentiation> ;
-    skos:inScheme pack:fixture-differentiation .
+    skos:inScheme pack:fixture-differentiation;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
 
 # ---------------------------------------------------------------- concepts
 
@@ -308,31 +314,93 @@ pack:fixture-differentiation a lp:SubjectPack, skos:ConceptScheme ;
     lp:answerText "The second derivative is positive at x = 1, so the point is a maximum." ;
     lp:reveals <misconception/second-derivative-sign-reversed> .
 
-# ----------------------------------------------------- teaching approaches
+<question/gradient-explain> a lp:Question ;
+    lp:prompt "Explain what is meant by the gradient of a curve at a point." ;
+    lp:correctAnswer "It is the gradient of the tangent to the curve at that point: the straight line that just touches the curve there." ;
+    lp:difficulty 2 ;
+    lp:questionType lp:Explain ;
+    lp:assesses <concept/gradient-of-a-curve> ;
+    lp:hasWrongAnswer <question/gradient-explain/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
 
-approach:worked-example-first a lp:TeachingApproach ;
-    skos:prefLabel "Worked example first, small steps, explained directly" ;
-    lp:startsFrom lp:ConcreteFirst ;
-    lp:stepSize lp:SmallSteps ;
-    lp:dialogueStyle lp:Direct ;
-    lp:usesInterestAnalogies false ;
-    lp:usesContrastingCases false ;
-    lp:usesErroneousExamples false ;
-    lp:interleavingDose lp:LightInterleaving ;
-    lp:pacing lp:SteadyPace ;
-    lp:sessionLength lp:ShortSession .
+<question/gradient-explain/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "It is the y value of the curve at that point." ;
+    lp:reveals <misconception/gradient-is-height> .
 
-approach:socratic-contrast a lp:TeachingApproach ;
-    skos:prefLabel "Rule first, Socratic, with contrasting and erroneous examples" ;
-    lp:startsFrom lp:AbstractFirst ;
-    lp:stepSize lp:LargeSteps ;
-    lp:dialogueStyle lp:Socratic ;
-    lp:usesInterestAnalogies true ;
-    lp:usesContrastingCases true ;
-    lp:usesErroneousExamples true ;
-    lp:interleavingDose lp:HeavyInterleaving ;
-    lp:pacing lp:FastPace ;
-    lp:sessionLength lp:MediumSession .
+<question/gradient-transfer> a lp:Question ;
+    lp:prompt "The height of a hill is modelled by a curve. The tangent to the curve at the point (40, 12) also passes through (50, 17). What is the gradient of the hill at (40, 12)?" ;
+    lp:correctAnswer "0.5" ;
+    lp:difficulty 3 ;
+    lp:questionType lp:Transfer ;
+    lp:assesses <concept/gradient-of-a-curve> ;
+    lp:hasWrongAnswer <question/gradient-transfer/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/gradient-transfer/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "12" ;
+    lp:reveals <misconception/gradient-is-height> .
+
+<question/first-principles-explain> a lp:Question ;
+    lp:prompt "Explain why h must tend to 0 in the definition of the derivative." ;
+    lp:correctAnswer "(f(x + h) - f(x)) / h is the gradient of a chord. As h tends to 0 the chord becomes the tangent, so its gradient becomes the gradient of the curve." ;
+    lp:difficulty 3 ;
+    lp:questionType lp:Explain ;
+    lp:assesses <concept/first-principles> ;
+    lp:hasWrongAnswer <question/first-principles-explain/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/first-principles-explain/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "It does not have to: h is just a small number, and the gradient of the chord is the answer." ;
+    lp:reveals <misconception/first-principles-no-limit> .
+
+<question/first-principles-transfer> a lp:Question ;
+    lp:prompt "Use first principles to find the derivative of f(x) = x^2 + 3x." ;
+    lp:correctAnswer "2x + 3" ;
+    lp:difficulty 4 ;
+    lp:questionType lp:Transfer ;
+    lp:assesses <concept/first-principles> ;
+    lp:hasWrongAnswer <question/first-principles-transfer/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/first-principles-transfer/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "2x + h + 3" ;
+    lp:reveals <misconception/first-principles-no-limit> .
+
+<question/power-rule-explain> a lp:Question ;
+    lp:prompt "A friend says the derivative of x^3 is 3x^3. Explain what they have done wrong." ;
+    lp:correctAnswer "They multiplied by the power but did not reduce the power by one. The derivative is 3x^2." ;
+    lp:difficulty 2 ;
+    lp:questionType lp:Explain ;
+    lp:assesses <concept/power-rule> ;
+    lp:hasWrongAnswer <question/power-rule-explain/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/power-rule-explain/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "Nothing is wrong: you multiply by the power and that is all." ;
+    lp:reveals <misconception/power-keeps-power> .
+
+<question/power-rule-transfer> a lp:Question ;
+    lp:prompt "The area of a square of side x is A = x^2. Find the rate of change of the area with respect to x when x = 3." ;
+    lp:correctAnswer "6" ;
+    lp:difficulty 3 ;
+    lp:questionType lp:Transfer ;
+    lp:assesses <concept/power-rule> ;
+    lp:hasWrongAnswer <question/power-rule-transfer/wrong/1>, <question/power-rule-transfer/wrong/2> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/power-rule-transfer/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "18" ;
+    lp:reveals <misconception/power-keeps-power> .
+
+<question/power-rule-transfer/wrong/2> a lp:WrongAnswer ;
+    lp:answerText "3" ;
+    lp:reveals <misconception/power-drops-coefficient> .
 
 # ------------------------------------------------------ teaching materials
 
@@ -390,35 +458,35 @@ approach:socratic-contrast a lp:TeachingApproach ;
 
 # ----------------------------------------------------------------- sources
 
-<source/specification> a lp:Source, prov:Entity ;
+<source/specification> a lp:Source ;
     lp:citation "Fixture source A: an exam board specification (made up for tests)." ;
     lp:licence "Test data, no licence needed" ;
     lp:passage "Section 7, Differentiation: items 7.1 to 7.3." .
 
-<source/teacher-notes> a lp:Source, prov:Entity ;
+<source/teacher-notes> a lp:Source ;
     lp:citation "Fixture source B: our own teacher notes (made up for tests)." ;
     lp:licence "Ours" ;
     lp:passage "Notes on common mistakes in Year 12 differentiation, pages 1 to 4." .
 
 # ------------------------------------------------- drafting and review
 
-<agent/drafting-model> a prov:SoftwareAgent, prov:Agent ;
+<agent/drafting-model> a prov:SoftwareAgent ;
     rdfs:label "Fixture drafting model" .
 
-<agent/reviewer-a> a prov:Person, prov:Agent ;
+<agent/reviewer-a> a prov:Person ;
     rdfs:label "Fixture reviewer A" .
 
-<activity/draft> a lp:DraftingActivity, prov:Activity ;
+<activity/draft> a lp:DraftingActivity ;
     prov:wasAssociatedWith <agent/drafting-model> ;
     prov:endedAtTime "2026-11-02T09:00:00Z"^^xsd:dateTime .
 
-<activity/review-accepted> a lp:ReviewActivity, prov:Activity ;
+<activity/review-accepted> a lp:ReviewActivity ;
     prov:wasAssociatedWith <agent/reviewer-a> ;
     prov:wasInformedBy <activity/draft> ;
     lp:decision lp:Accepted ;
     prov:endedAtTime "2026-11-03T14:30:00Z"^^xsd:dateTime .
 
-<activity/review-edited> a lp:ReviewActivity, prov:Activity ;
+<activity/review-edited> a lp:ReviewActivity ;
     prov:wasAssociatedWith <agent/reviewer-a> ;
     prov:wasInformedBy <activity/draft> ;
     lp:decision lp:Edited ;

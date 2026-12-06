@@ -1,0 +1,14 @@
+# Check: a wrong answer is not the correct answer.
+# One row per wrong answer whose text is the same as its question's correct
+# answer. (Whether two different texts mean the same maths is the SymPy
+# check's job in the content pipeline.)
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?question lp:correctAnswer ?correct ;
+            lp:hasWrongAnswer ?node .
+  ?node lp:answerText ?wrong .
+  FILTER (STR(?wrong) = STR(?correct))
+}
+ORDER BY ?node

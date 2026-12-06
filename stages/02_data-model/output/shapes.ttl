@@ -10,7 +10,8 @@
 # questions, mis-tagged wrong answers, unreviewed content, stray nodes) are
 # SPARQL checks in queries/.
 #
-# Validate one named graph at a time, with no inference.
+# Validate with no inference, over the graphs named-graphs.md lists for each
+# kind of graph (a pack is read together with the approaches graph).
 
 @prefix lp:   <https://learning-platform.example/ontology#> .
 @prefix lps:  <https://learning-platform.example/shapes#> .
@@ -58,10 +59,22 @@ lps:endedAt a sh:PropertyShape ;
     sh:minCount 1 ; sh:maxCount 1 ;
     sh:datatype xsd:dateTime .
 
-lps:associatedAgent a sh:PropertyShape ;
+# Content is drafted by a model or by a person ...
+lps:draftedBy a sh:PropertyShape ;
     sh:path prov:wasAssociatedWith ;
     sh:minCount 1 ;
-    sh:nodeKind sh:IRI .
+    sh:or ( [ sh:class prov:SoftwareAgent ] [ sh:class prov:Person ] ) .
+
+# ... and reviewed by a person, never by a model.
+lps:reviewedBy a sh:PropertyShape ;
+    sh:path prov:wasAssociatedWith ;
+    sh:minCount 1 ;
+    sh:class prov:Person .
+
+# Matches any text with white space in it. Used with sh:not on ids, because
+# "$" in a pattern lets a trailing line break through.
+lps:HasWhiteSpace a sh:NodeShape ;
+    sh:pattern "\\s" .
 
 lps:forLearner a sh:PropertyShape ;
     sh:path lp:forLearner ;
@@ -69,11 +82,12 @@ lps:forLearner a sh:PropertyShape ;
     sh:class lp:Learner .
 
 # A concept lives in a pack graph, so from inside a learner graph only its
-# IRI can be checked.
+# address can be checked: it must be the address of pack content. Whether it
+# exists is a check over both graphs (queries/learner-pack-checks/).
 lps:forOneConcept a sh:PropertyShape ;
     sh:path lp:forConcept ;
     sh:minCount 1 ; sh:maxCount 1 ;
-    sh:nodeKind sh:IRI .
+    sh:nodeKind sh:IRI ; sh:pattern "^https://learning-platform\\.example/pack/" .
 
 # --------------------------------------------------------------------------
 # Subject packs
@@ -85,10 +99,12 @@ lps:SubjectPackShape a sh:NodeShape ;
     sh:property lps:label ;
     sh:property [ sh:path lp:slug ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:pattern "^[a-z0-9]+(-[a-z0-9]+)*$" ] ;
+        sh:datatype xsd:string ; sh:pattern "^[a-z0-9]+(-[a-z0-9]+)*$" ;
+        sh:not lps:HasWhiteSpace ] ;
     sh:property [ sh:path lp:version ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:pattern "^[0-9]+\\.[0-9]+\\.[0-9]+$" ] .
+        sh:datatype xsd:string ; sh:pattern "^[0-9]+\\.[0-9]+\\.[0-9]+$" ;
+        sh:not lps:HasWhiteSpace ] .
 
 lps:TopicShape a sh:NodeShape ;
     sh:targetClass lp:Topic ;
@@ -97,7 +113,9 @@ lps:TopicShape a sh:NodeShape ;
     sh:property lps:inPack ;
     sh:property [ sh:path skos:broader ;
         sh:maxCount 1 ;
-        sh:class lp:Topic ] .
+        sh:class lp:Topic ] ;
+    sh:property lps:derivedFromSource ;
+    sh:property lps:generatedByActivity .
 
 lps:ConceptShape a sh:NodeShape ;
     sh:targetClass lp:Concept ;
@@ -188,7 +206,8 @@ lps:ContentBlockShape a sh:NodeShape ;
         sh:datatype xsd:integer ; sh:minInclusive 1 ] ;
     sh:property [ sh:path lp:blockKind ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9-]*$" ] ;
+        sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9-]*$" ;
+        sh:not lps:HasWhiteSpace ] ;
     sh:property [ sh:path lp:blockBody ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:datatype xsd:string ; sh:minLength 1 ] ;
@@ -252,28 +271,34 @@ lps:SourceShape a sh:NodeShape ;
 lps:DraftingActivityShape a sh:NodeShape ;
     sh:targetClass lp:DraftingActivity ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
-    sh:property lps:associatedAgent ;
+    sh:property lps:draftedBy ;
     sh:property lps:endedAt .
 
 lps:ReviewActivityShape a sh:NodeShape ;
     sh:targetClass lp:ReviewActivity ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
-    sh:property lps:associatedAgent ;
+    sh:property lps:reviewedBy ;
     sh:property lps:endedAt ;
     sh:property [ sh:path lp:decision ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:in ( lp:Accepted lp:Edited lp:Rejected ) ] ;
-    # The drafting run whose output was reviewed.
+    # The drafting run whose output was reviewed: without it the record of
+    # who or what drafted the item is lost.
     sh:property [ sh:path prov:wasInformedBy ;
+        sh:minCount 1 ;
         sh:class lp:DraftingActivity ] .
 
-# Whoever drafted or reviewed is named by a label and nothing more.
+# Whoever drafted or reviewed is a name tag: a label and nothing more, and
+# only there because some activity names them.
 lps:AgentShape a sh:NodeShape ;
+    sh:targetClass prov:Person, prov:SoftwareAgent, prov:Organization ;
     sh:targetObjectsOf prov:wasAssociatedWith ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path rdfs:label ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] .
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path [ sh:inversePath prov:wasAssociatedWith ] ;
+        sh:minCount 1 ] .
 
 # --------------------------------------------------------------------------
 # Learner graphs: only the fields privacy.md allows
@@ -284,7 +309,8 @@ lps:LearnerShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path lp:pseudonymousId ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:pattern "^l-[a-z0-9]{8,32}$" ] ;
+        sh:datatype xsd:string ; sh:pattern "^l-[a-z0-9]{8,32}$" ;
+        sh:not lps:HasWhiteSpace ] ;
     sh:property [ sh:path lp:ageBand ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:in ( lp:Age13to15 lp:Age16to17 lp:Age18Plus ) ] ;
@@ -317,10 +343,10 @@ lps:AttemptShape a sh:NodeShape ;
     sh:property [ sh:path lp:by ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:class lp:Learner ] ;
-    # The question lives in a pack graph, so only its IRI can be checked here.
+    # The question lives in a pack graph, so only its address can be checked here.
     sh:property [ sh:path lp:about ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:nodeKind sh:IRI ] ;
+        sh:nodeKind sh:IRI ; sh:pattern "^https://learning-platform\\.example/pack/" ] ;
     # Absent for a diagnostic question.
     sh:property [ sh:path lp:during ;
         sh:maxCount 1 ;
@@ -350,14 +376,22 @@ lps:AttemptShape a sh:NodeShape ;
         sh:maxCount 1 ;
         sh:in ( lp:ConceptualError lp:Slip lp:Unclassified ) ] ;
     sh:property [ sh:path lp:showedMisconception ;
-        sh:nodeKind sh:IRI ] ;
-    # A right answer has no error; a wrong answer says what kind of error it was.
+        sh:nodeKind sh:IRI ; sh:pattern "^https://learning-platform\\.example/pack/" ] ;
+    # One of three cases, and no other:
     sh:or (
+        # a right answer: no error type, no misconception;
         [ sh:property [ sh:path xapi:success ; sh:hasValue true ] ;
           sh:property [ sh:path lp:errorType ; sh:maxCount 0 ] ;
           sh:property [ sh:path lp:showedMisconception ; sh:maxCount 0 ] ]
+        # a wrong answer from a wrong idea: it names the misconception;
         [ sh:property [ sh:path xapi:success ; sh:hasValue false ] ;
-          sh:property [ sh:path lp:errorType ; sh:minCount 1 ] ]
+          sh:property [ sh:path lp:errorType ; sh:hasValue lp:ConceptualError ] ;
+          sh:property [ sh:path lp:showedMisconception ; sh:minCount 1 ] ]
+        # any other wrong answer: a slip or unclassified, with no misconception.
+        [ sh:property [ sh:path xapi:success ; sh:hasValue false ] ;
+          sh:property [ sh:path lp:errorType ; sh:minCount 1 ;
+                        sh:in ( lp:Slip lp:Unclassified ) ] ;
+          sh:property [ sh:path lp:showedMisconception ; sh:maxCount 0 ] ]
     ) .
 
 lps:MasteryEstimateShape a sh:NodeShape ;
@@ -407,11 +441,18 @@ lps:DecisionShape a sh:NodeShape ;
     sh:property lps:forLearner ;
     sh:property lps:forOneConcept ;
     sh:property lps:endedAt ;
+    # Approaches live in the approaches graph, so only the address is checked here.
     sh:property [ sh:path lp:chosenApproach ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:nodeKind sh:IRI ] ;
+        sh:nodeKind sh:IRI ; sh:pattern "^https://learning-platform\\.example/approach/" ] ;
+    # What was considered and not chosen.
     sh:property [ sh:path lp:alternative ;
-        sh:nodeKind sh:IRI ] ;
+        sh:nodeKind sh:IRI ; sh:pattern "^https://learning-platform\\.example/approach/" ;
+        sh:disjoint lp:chosenApproach ] ;
+    # How likely the engine was to pick the chosen approach.
+    sh:property [ sh:path lp:propensity ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ; sh:minExclusive 0 ; sh:maxInclusive 1 ] ;
     # Every decision stores its plain-English reason.
     sh:property [ sh:path lp:why ;
         sh:minCount 1 ; sh:maxCount 1 ;
@@ -427,7 +468,12 @@ lps:ProfileCorrectionShape a sh:NodeShape ;
     sh:property lps:forLearner ;
     sh:property [ sh:path lp:forConcept ;
         sh:maxCount 1 ;
-        sh:nodeKind sh:IRI ] ;
+        sh:nodeKind sh:IRI ; sh:pattern "^https://learning-platform\\.example/pack/" ] ;
+    # "I know this" and "I don't know this" must say which concept.
+    sh:or (
+        [ sh:property [ sh:path lp:correctionKind ; sh:hasValue lp:PreferenceChange ] ]
+        [ sh:property [ sh:path lp:forConcept ; sh:minCount 1 ] ]
+    ) ;
     sh:property [ sh:path lp:correctionKind ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:in ( lp:KnowsThis lp:DoesNotKnowThis lp:PreferenceChange ) ] ;

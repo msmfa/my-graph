@@ -10,10 +10,12 @@
 @prefix foaf: <http://xmlns.com/foaf/0.1/> .
 @prefix schema: <https://schema.org/> .
 @prefix learner: <https://learning-platform.example/learner/> .
+@prefix approach: <https://learning-platform.example/approach/> .
 @prefix concept:  <https://learning-platform.example/pack/fixture-differentiation/concept/> .
 @prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
+@prefix misconception: <https://learning-platform.example/pack/fixture-differentiation/misconception/> .
 
-<mastery/rational-powers> a lp:MasteryEstimate ;
+<mastery/fixture-differentiation/rational-powers> a lp:MasteryEstimate ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:rational-powers ;
     lp:probability 1.4 ;

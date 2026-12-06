@@ -1,0 +1,15 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# every node in a pack graph is one of the model's own kinds. A bare SKOS
+# concept is none of them, so no shape would ever check its fields.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix pack: <https://learning-platform.example/pack/> .
+
+<concept/loose-idea> a skos:Concept ;
+    skos:prefLabel "A loose idea" ;
+    skos:definition "Something written into the pack without saying what kind of thing it is." .

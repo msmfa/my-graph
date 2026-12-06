@@ -10,8 +10,9 @@
 #           prov:wasInformedBy, prov:endedAtTime
 #   xAPI    xapi:timeStamp, xapi:response, xapi:success, xapi:duration
 #
-# Data states every type it relies on outright (for example
-# "a lp:Concept, skos:Concept"), so nothing here needs a reasoner.
+# Data is typed with our own classes, so nothing here needs a reasoner, and
+# the store must not run one (see named-graphs.md). The subclass, domain and
+# range statements below document the model; no check depends on them.
 # What data must look like is in shapes.ttl; this file only names things.
 
 @prefix lp:   <https://learning-platform.example/ontology#> .
@@ -52,15 +53,15 @@ lp:liveGraph a owl:ObjectProperty ;
     rdfs:domain lp:SubjectPack ;
     skos:definition "The pack-version graph that learners are served from; stated only in the catalog graph." .
 
-lp:Topic a owl:Class ;
-    rdfs:label "Topic" ;
-    rdfs:subClassOf skos:Concept ;
-    skos:definition "A heading that groups concepts on the map; topics nest with skos:broader and are not taught or tested themselves." .
-
 lp:ContentItem a owl:Class ;
     rdfs:label "Content item" ;
     rdfs:subClassOf prov:Entity ;
-    skos:definition "Anything a learner may be shown or tested on: a concept, misconception, question or teaching material. Each has a source and a review." .
+    skos:definition "Anything a learner may be shown or tested on: a topic, concept, misconception, question or teaching material. Each has a source and a review." .
+
+lp:Topic a owl:Class ;
+    rdfs:label "Topic" ;
+    rdfs:subClassOf skos:Concept, lp:ContentItem ;
+    skos:definition "A heading that groups concepts on the map; topics nest with skos:broader and are not taught or tested themselves." .
 
 lp:Concept a owl:Class ;
     rdfs:label "Concept" ;
@@ -728,6 +729,12 @@ lp:alternative a owl:ObjectProperty ;
     rdfs:domain lp:Decision ;
     rdfs:range lp:TeachingApproach ;
     skos:definition "A teaching approach the engine considered and did not choose." .
+
+lp:propensity a owl:DatatypeProperty ;
+    rdfs:label "propensity" ;
+    rdfs:domain lp:Decision ;
+    rdfs:range xsd:decimal ;
+    skos:definition "The probability, above 0 and up to 1, with which the engine picked the chosen approach; needed to judge the choices fairly afterwards." .
 
 lp:why a owl:DatatypeProperty ;
     rdfs:label "why" ;

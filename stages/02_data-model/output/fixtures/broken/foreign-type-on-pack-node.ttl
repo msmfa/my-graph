@@ -1,0 +1,13 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# a node may not carry a type the model does not allow in a pack graph, even
+# beside a type it does allow.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix pack: <https://learning-platform.example/pack/> .
+
+<agent/reviewer-a> a foaf:Person .

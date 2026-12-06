@@ -13,6 +13,6 @@
 @prefix concept:  <https://learning-platform.example/pack/fixture-differentiation/concept/> .
 @prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
 
-learner:l-2b8d4w6x a lp:Learner, prov:Agent ;
+learner:l-2b8d4w6x a lp:Learner ;
     lp:pseudonymousId "l-2b8d4w6x" ;
     lp:ageBand lp:Age13to15 .

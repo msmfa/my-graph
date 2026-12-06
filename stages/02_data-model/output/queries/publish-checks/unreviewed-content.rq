@@ -1,13 +1,15 @@
 # Check, run only when publishing: nothing reaches a learner unreviewed.
-# One row per content item that was not produced by a review whose decision
-# was Accepted or Edited. Drafted items live in the proposed-content graph
+# One row per content item (topic, concept, misconception, question, teaching
+# material) that was not produced by a review whose decision was Accepted or
+# Edited. A question is reviewed with its wrong answers, and a material with
+# its blocks. shapes.ttl makes sure every review is by a person. Drafted items live in the proposed-content graph
 # and are expected to fail this check until a reviewer has decided.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 PREFIX prov: <http://www.w3.org/ns/prov#>
 
 SELECT DISTINCT ?node
 WHERE {
-  VALUES ?kind { lp:Concept lp:Misconception lp:Question lp:TeachingMaterial }
+  VALUES ?kind { lp:Topic lp:Concept lp:Misconception lp:Question lp:TeachingMaterial }
   ?node a ?kind .
   FILTER NOT EXISTS {
     ?node prov:wasGeneratedBy ?review .

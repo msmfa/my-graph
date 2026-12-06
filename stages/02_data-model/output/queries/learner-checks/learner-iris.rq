@@ -1,0 +1,37 @@
+# Check: a learner graph is self-contained and addressed by the learner's id.
+# One row per:
+#   - learner whose address is not .../learner/{its pseudonymous id};
+#   - node that does not sit under the address of a learner in this graph;
+#   - node that points at learner data which is not under such an address
+#     (another learner's data).
+# With these, dropping the learner's graph removes every mention of them.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  {
+    ?node a lp:Learner ;
+          lp:pseudonymousId ?id .
+    FILTER (STR(?node) != CONCAT("https://learning-platform.example/learner/", STR(?id)))
+  }
+  UNION
+  {
+    ?node ?anyProperty ?anyValue .
+    FILTER NOT EXISTS {
+      ?owner a lp:Learner .
+      FILTER (?node = ?owner || STRSTARTS(STR(?node), CONCAT(STR(?owner), "/")))
+    }
+  }
+  UNION
+  {
+    ?node ?anyProperty ?target .
+    FILTER (isIRI(?target))
+    FILTER (STRSTARTS(STR(?target), "https://learning-platform.example/learner/")
+         || STRSTARTS(STR(?target), "https://learning-platform.example/graph/learner/"))
+    FILTER NOT EXISTS {
+      ?owner a lp:Learner .
+      FILTER (?target = ?owner || STRSTARTS(STR(?target), CONCAT(STR(?owner), "/")))
+    }
+  }
+}
+ORDER BY ?node

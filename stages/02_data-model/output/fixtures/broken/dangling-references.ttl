@@ -1,0 +1,33 @@
+# BROKEN ON PURPOSE. Added to the good learner fixture, this must fail one check:
+# a learner graph may only point at things that exist in the pack: this question and this concept do not.
+
+@base <https://learning-platform.example/learner/l-7f3k9q2m/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xapi: <https://w3id.org/xapi/ontology#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix schema: <https://schema.org/> .
+@prefix learner: <https://learning-platform.example/learner/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+@prefix concept:  <https://learning-platform.example/pack/fixture-differentiation/concept/> .
+@prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
+@prefix misconception: <https://learning-platform.example/pack/fixture-differentiation/misconception/> .
+
+<attempt/96> a lp:Attempt ;
+    lp:by learner:l-7f3k9q2m ;
+    lp:about question:does-not-exist ;
+    xapi:timeStamp "2026-11-12T16:20:00Z"^^xsd:dateTime ;
+    xapi:response "x = 0" ;
+    xapi:success false ;
+    xapi:duration "PT55S"^^xsd:duration ;
+    lp:hintsUsed 0 ;
+    lp:errorType lp:Unclassified .
+
+<mastery/fixture-differentiation/ghost> a lp:MasteryEstimate ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:ghost ;
+    lp:probability 0.5 ;
+    lp:canExplain false ; lp:canApply false ; lp:canRetain false ;
+    lp:estimatedAt "2026-11-12T16:30:00Z"^^xsd:dateTime .

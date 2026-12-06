@@ -10,14 +10,16 @@
 @prefix foaf: <http://xmlns.com/foaf/0.1/> .
 @prefix schema: <https://schema.org/> .
 @prefix learner: <https://learning-platform.example/learner/> .
+@prefix approach: <https://learning-platform.example/approach/> .
 @prefix concept:  <https://learning-platform.example/pack/fixture-differentiation/concept/> .
 @prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
+@prefix misconception: <https://learning-platform.example/pack/fixture-differentiation/misconception/> .
 
-<attempt/5> a lp:Attempt, xapi:Statement ;
+<attempt/90> a lp:Attempt ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:stationary-apply ;
     xapi:timeStamp "2026-11-12T16:20:00Z"^^xsd:dateTime ;
     xapi:response "x = 0" ;
     xapi:success false ;
     xapi:duration "PT55S"^^xsd:duration ;
-    lp:hintsUsed 2 .
+    lp:hintsUsed 0 .

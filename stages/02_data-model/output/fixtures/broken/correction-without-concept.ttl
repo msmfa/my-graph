@@ -1,0 +1,22 @@
+# BROKEN ON PURPOSE. Added to the good learner fixture, this must fail one check:
+# an 'I know this' correction must say which concept it is about.
+
+@base <https://learning-platform.example/learner/l-7f3k9q2m/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xapi: <https://w3id.org/xapi/ontology#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix schema: <https://schema.org/> .
+@prefix learner: <https://learning-platform.example/learner/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+@prefix concept:  <https://learning-platform.example/pack/fixture-differentiation/concept/> .
+@prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
+@prefix misconception: <https://learning-platform.example/pack/fixture-differentiation/misconception/> .
+
+<correction/90> a lp:ProfileCorrection ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:correctionKind lp:KnowsThis ;
+    lp:statement "I know this already." ;
+    lp:correctedAt "2026-11-12T16:30:00Z"^^xsd:dateTime .

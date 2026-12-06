@@ -9,7 +9,7 @@
 @prefix pack: <https://learning-platform.example/pack/> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-<activity/review-rejected> a lp:ReviewActivity, prov:Activity ;
+<activity/review-rejected> a lp:ReviewActivity ;
     prov:wasAssociatedWith <agent/reviewer-a> ;
     prov:wasInformedBy <activity/draft> ;
     lp:decision lp:Rejected ;

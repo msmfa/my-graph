@@ -1,0 +1,15 @@
+# Check, over a learner graph together with the pack graphs it uses: an
+# attempt can only show a misconception of a concept its question assesses.
+# One row per attempt that names some other concept's misconception.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node lp:about ?question ;
+        lp:showedMisconception ?misconception .
+  FILTER NOT EXISTS {
+    ?misconception lp:misconceptionOf ?concept .
+    ?question lp:assesses ?concept .
+  }
+}
+ORDER BY ?node

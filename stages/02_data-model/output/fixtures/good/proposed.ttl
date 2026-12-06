@@ -1,0 +1,30 @@
+# Drafted content waiting for review, used only by the stage 02 tests.
+# Loaded into
+#   https://learning-platform.example/graph/proposed/fixture-differentiation
+# It adds one question to the live fixture pack. Read together with the live
+# pack-version graph and the approaches graph, it must pass the shapes and
+# the pack checks; only the publish check may object, because no reviewer
+# has decided yet.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<activity/draft-2> a lp:DraftingActivity ;
+    prov:wasAssociatedWith <agent/drafting-model> ;
+    prov:endedAtTime "2026-11-20T09:00:00Z"^^xsd:dateTime .
+
+<question/power-rule-apply> a lp:Question ;
+    lp:prompt "Differentiate y = x^10 with respect to x." ;
+    lp:correctAnswer "10x^9" ;
+    lp:difficulty 1 ;
+    lp:questionType lp:Apply ;
+    lp:assesses <concept/power-rule> ;
+    lp:hasWrongAnswer <question/power-rule-apply/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/draft-2> .
+
+<question/power-rule-apply/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "10x^10" ;
+    lp:reveals <misconception/power-keeps-power> .
