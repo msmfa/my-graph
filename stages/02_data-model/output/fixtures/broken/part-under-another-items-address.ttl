@@ -1,0 +1,19 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# a wrong answer's address sits under its own question's, and a content
+# block's under its own material's.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+
+<question/power-rule-recall> lp:hasWrongAnswer <question/gradient-recall/wrong/9> .
+
+<question/gradient-recall/wrong/9> a lp:WrongAnswer ;
+    lp:answerText "x^5" ;
+    lp:reveals <misconception/power-keeps-power> .
+
+<material/power-rule-worked-example> lp:hasBlock <material/normals-contrasting-case/block/9> .
+
+<material/normals-contrasting-case/block/9> a lp:ContentBlock ;
+    lp:blockOrder 9 ;
+    lp:blockKind "text" ;
+    lp:blockBody "A block filed under another material." .

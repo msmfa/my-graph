@@ -10,8 +10,8 @@ Stage 02 turns the spec's data model into files a graph database can load and th
 | `shapes.ttl` | what each kind of thing must and may hold (SHACL). Every shape refuses any field it does not list |
 | `queries/` | 22 checks that look across nodes, in seven folders by what they read, and the learner map |
 | `named-graphs.md` | which graphs exist, how things are addressed, who may write, which checks read which graphs |
-| `fixtures/` | a made-up 8-concept differentiation pack, two approaches, a catalog and one made-up learner that pass everything; 86 broken files that each break one rule |
-| `test_model.py` | 617 tests |
+| `fixtures/` | a made-up 8-concept differentiation pack, two approaches, a catalog and one made-up learner that pass everything; 87 broken files that each break one rule |
+| `test_model.py` | 618 tests |
 | `cross_check.py`, `cross-check/` | reruns every query on RDF4J, the engine inside GraphDB, and compares |
 
 ## Kinds of thing

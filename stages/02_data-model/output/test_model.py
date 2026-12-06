@@ -425,9 +425,11 @@ PACK_CASES: dict[str, set[Finding]] = {
     },
     "wrong-answer-in-two-questions": {
         pack_shape("question/power-rule-recall/wrong/1", MAX_COUNT),
+        Finding("pack-iris", PACK + "question/power-rule-recall/wrong/1"),
     },
     "block-in-two-materials": {
         pack_shape("material/power-rule-worked-example/block/1", MAX_COUNT),
+        Finding("pack-iris", PACK + "material/power-rule-worked-example/block/1"),
         Finding(
             "duplicate-block-order", PACK + "material/power-rule-worked-example/block/1"
         ),
@@ -493,6 +495,10 @@ PACK_CASES: dict[str, set[Finding]] = {
     },
     "content-named-like-a-learner": {
         Finding("pack-iris", PACK + "source/" + LEARNER_ID),
+    },
+    "part-under-another-items-address": {
+        Finding("pack-iris", PACK + "question/gradient-recall/wrong/9"),
+        Finding("pack-iris", PACK + "material/normals-contrasting-case/block/9"),
     },
     "kind-at-another-kinds-address": {
         Finding("pack-iris", PACK + "question/not-a-question"),

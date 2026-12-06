@@ -8,6 +8,8 @@
 #     .../material/{name}/block/{n} for a content block. A name is lower-case
 #     letters, digits and hyphens, so an address has no "..", no "%" and no
 #     other pack's or learner's address in it;
+#   - wrong answer that does not sit under its own question's address, or
+#     content block that does not sit under its own material's;
 #   - node with a name that has the form of a learner's id;
 #   - node that points at an address outside the pack, the approaches and
 #     the ontology;
@@ -47,6 +49,12 @@ WHERE {
       FILTER (STRSTARTS(STR(?node), CONCAT(STR(?pack), "/")))
       FILTER (REGEX(STRAFTER(STR(?node), CONCAT(STR(?pack), "/")), ?form))
     }
+  }
+  UNION
+  {
+    VALUES (?has ?segment) { (lp:hasWrongAnswer "/wrong/") (lp:hasBlock "/block/") }
+    ?parent ?has ?node .
+    FILTER (!STRSTARTS(STR(?node), CONCAT(STR(?parent), ?segment)))
   }
   UNION
   {

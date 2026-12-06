@@ -12,7 +12,7 @@ It turns the data model in the spec (`stages/01_spec/output/data-model.md`, with
 - `shapes.ttl`: SHACL shapes saying what each kind of thing must and may hold. Every shape is closed.
 - `queries/`: SPARQL checks for rules that look across nodes, and the learner map view.
 - `named-graphs.md`: the graphs, the address scheme, who writes where, and which checks read which graphs.
-- `fixtures/` and `test_model.py`: a made-up pack and learner that pass, 86 broken files that each break one rule, and the tests.
+- `fixtures/` and `test_model.py`: a made-up pack and learner that pass, 87 broken files that each break one rule, and the tests.
 - `model-summary.md`: the five-minute read for Michael, with the choices the spec left open. `review.md`: the choices parked for him.
 - `cross_check.py` and `cross-check/`: a rerun of every query on RDF4J.
 
@@ -29,9 +29,9 @@ No runtime code is in this stage. The rules about which graphs a check reads are
 
 From the workspace root:
 
-- `uv run pytest stages/02_data-model/output` gives 617 passed.
+- `uv run pytest stages/02_data-model/output` gives 618 passed.
 - `uv run pyright stages/02_data-model/output` gives 0 errors.
-- The RDF4J cross-check (needs Java 17 and Maven; the two commands are at the top of `cross_check.py`) gives 2,001 query runs over 87 sets of fixtures with 0 differences from rdflib, and 0 statements mentioning the learner after their graph is dropped.
+- The RDF4J cross-check (needs Java 17 and Maven; the two commands are at the top of `cross_check.py`) gives 2,024 query runs over 88 sets of fixtures with 0 differences from rdflib, and 0 statements mentioning the learner after their graph is dropped.
 
 ## How it was built, including where the method slipped
 
