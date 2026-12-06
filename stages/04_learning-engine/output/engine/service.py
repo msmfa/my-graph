@@ -89,20 +89,33 @@ class _Rebuild:
     )
 
 
+def why_reviews_first(due: int) -> str:
+    """What a learner is told when reviews come before anything new."""
+    if due == 1:
+        return (
+            "1 topic is due for review, and going over it before it fades comes first."
+        )
+    return (
+        f"{due} topics are due for review, and going over them before they fade "
+        "comes first."
+    )
+
+
 def why_this_concept(
     label: str, reason: str, *, builds_on_something: bool, ready: bool
 ) -> str:
     """The first sentence of a why: which concept, and the true reason for it."""
     if reason == "carry_on":
         return (
-            f"Carrying on with {label}, because you have started it and it is not "
-            "finished yet."
+            f"Carrying on with {label}, because you have started it and there is "
+            "more to do on it."
         )
     if reason == "back":
-        # Nothing is said of how secure it looks: belief in it can be high while
-        # it is still unfinished (never applied, or never explained).
+        # Nothing is said of how secure it looks, or of its never having been
+        # finished: belief in it can be high while it is unfinished, and it can
+        # have been finished once and slipped since.
         return (
-            f"Going back to {label}, because it is not finished yet and later "
+            f"Going back to {label}, because there is more to do on it and later "
             "topics build on it."
         )
     if not builds_on_something:
@@ -144,7 +157,7 @@ def why_this_approach(
     """
     if allowed == 1:
         if left_out:
-            return "it is the only approach left once the others are left out"
+            return "it is the only approach left once the rest are left out"
         return "it is the only approach there is for now"
     if chosen in went and len(went) > 1:
         mine = went[chosen]
@@ -161,7 +174,7 @@ def why_this_approach(
                 "we are checking it once more against the approach that has gone "
                 "better for you"
             )
-        if mine >= WENT_WELL:
+        if max(mine, rest) >= WENT_WELL:
             return "it has gone as well for you as any approach tried so far"
         return (
             "none of the approaches tried with you has gone well yet, and one more "
@@ -179,15 +192,16 @@ def why_this_approach(
             "we are finding out whether it suits you better than what has been "
             "tried so far"
         )
-    if (
-        chosen in theirs
-        and theirs[chosen] >= WENT_WELL
-        and theirs[chosen] >= max(theirs.values()) - LEVEL
-    ):
+    if chosen in theirs and theirs[chosen] >= WENT_WELL:
         return "it has worked well for learners like you"
+    # What is known is known of one part of a topic only, so say which part:
+    # results on later steps come in before any on first steps.
     unknown = "we do not yet know what suits you"
-    if context == "later":
-        unknown += " once a topic is under way"
+    unknown += (
+        " once a topic is under way"
+        if context == "later"
+        else " at the start of a topic"
+    )
     if usual:
         return f"{unknown}, and this is our usual starting point"
     return f"{unknown}, and trying this one will help us find out"
@@ -306,6 +320,18 @@ class Engine:
     def _save(
         self, learner_id: str, graph: Graph, retrace: Iterable[Pack] = ()
     ) -> None:
+        self._ready(learner_id, graph, retrace)
+        self._write(learner_id, graph)
+
+    def _ready(
+        self, learner_id: str, graph: Graph, retrace: Iterable[Pack] = ()
+    ) -> None:
+        """Bring a changed graph up to date and check it. Nothing is written yet.
+
+        An answer to the caller that needs the store is built between this and
+        ``_write``, so that once the change is written nothing more can fail
+        and the caller is never told a saved change was not saved.
+        """
         for pack in retrace:
             traced = trace(self._records(learner_id, graph), pack, self._settings)
             model.replace_state(
@@ -323,6 +349,9 @@ class Engine:
             raise Invalid(
                 "that would break the data model's rules (" + ", ".join(checks) + ")"
             ) from refused
+
+    def _write(self, learner_id: str, graph: Graph) -> None:
+        """Write a graph that ``_ready`` has passed."""
         self._store.write(self._v.learner_graph(learner_id), graph)
         try:
             self._remember(self._records(learner_id, graph))
@@ -450,7 +479,7 @@ class Engine:
                         )
                     statement = body.statement
                 elif body.statement is not None:
-                    statement = f"{sentence} In their words: {body.statement}"
+                    statement = f"{sentence} In my own words: {body.statement}"
                 else:
                     statement = sentence
                 model.add_correction(
@@ -483,13 +512,22 @@ class Engine:
                     at=self._clock(),
                 )
                 retrace.append(pack)
-            self._save(learner_id, graph, retrace)
-            return self._profile(self._records(learner_id, graph))
+            self._ready(learner_id, graph, retrace)
+            profile = self._profile(self._records(learner_id, graph))
+            self._write(learner_id, graph)
+            return profile
 
     def delete_learner(self, learner_id: str) -> schemas.LearnerDeleted:
         with self._changing(learner_id):
             self._load(learner_id)
-            self._store.drop(self._v.learner_graph(learner_id))
+            try:
+                self._store.drop(self._v.learner_graph(learner_id))
+            except StoreError:
+                # The graph may or may not have gone. Hold nothing about anyone
+                # until it is read afresh, so that a learner who did go is not
+                # still counted.
+                self.forget_similar_learners()
+                raise
             self._forget(learner_id)
         return schemas.LearnerDeleted(learner_id=learner_id)
 
@@ -634,15 +672,22 @@ class Engine:
         ]
         return sorted(due, key=lambda record: (record.next_review_at, record.concept))
 
-    def _taught_at(self, records: LearnerRecords, pack: Pack) -> dict[str, datetime]:
-        """When each concept was last answered on while being taught."""
-        latest: dict[str, datetime] = {}
+    def _taught_at(
+        self, records: LearnerRecords, pack: Pack
+    ) -> dict[str, tuple[datetime, int]]:
+        """When each concept was last answered on while being taught.
+
+        With the answer's number, so that two answers at the same instant
+        still have an order.
+        """
+        latest: dict[str, tuple[datetime, int]] = {}
         for attempt in records.attempts:
             info = pack.questions.get(attempt.question)
             if info is None or attempt.decision is None:
                 continue
+            when = (attempt.at, attempt.number)
             for concept in info.concepts:
-                latest[concept] = max(attempt.at, latest.get(concept, attempt.at))
+                latest[concept] = max(when, latest.get(concept, when))
         return latest
 
     def _preferences(self, records: LearnerRecords) -> set[str]:
@@ -676,7 +721,7 @@ class Engine:
                     lambda info: info.session_length == "LongSession",
                     "Approaches that need long sessions are left out, because "
                     "shorter sessions are set on your profile.",
-                    "shorter sessions",
+                    "the setting for shorter sessions",
                 )
             )
         if "no_interest_analogies" in preferences:
@@ -940,11 +985,7 @@ class Engine:
             due = self._due(records, pack)
             if len(due) >= self._settings.reviews_first_at:
                 return schemas.ReviewsFirst(
-                    due=len(due),
-                    why=(
-                        f"{len(due)} topics are due for review, and going over them "
-                        "before they fade comes first."
-                    ),
+                    due=len(due), why=why_reviews_first(len(due))
                 )
 
             # The second list is a safeguard: as the rules stand, some concept is
@@ -955,13 +996,19 @@ class Engine:
             if not candidates:
                 why = "You have finished every topic in this pack."
                 if any(concept in records.memory for concept in pack.concepts.concepts):
-                    why += " Reviews will keep them fresh."
+                    why += " Reviews will keep the topics you have practised fresh."
                 return schemas.PackComplete(why=why)
             taught = self._taught_at(records, pack)
             in_progress = [c for c in candidates if c in taught]
             if in_progress:
                 concept = max(in_progress, key=lambda c: (taught[c], c))
-                reason = "carry_on"
+                # Taught something that builds on it since last answering on it:
+                # the learner had moved on, so this is a going back.
+                since = [
+                    taught[d] for d in pack.concepts.dependents[concept] if d in taught
+                ]
+                moved_on = bool(since) and max(since) > taught[concept]
+                reason = "back" if moved_on else "carry_on"
             else:
                 concept = min(
                     candidates, key=lambda c: (len(pack.concepts.requires[c]), c)
@@ -1087,8 +1134,8 @@ class Engine:
             "learn": (
                 "You have not had a lesson on it yet, so we begin by teaching it."
                 if context == "first"
-                else "You have not answered anything in a lesson on it yet, so we "
-                "begin by teaching it."
+                else "You are still at the teaching step on it, so we carry on from "
+                "there."
             ),
             "practise": "Practice is pitched as near as we can to three in four right.",
             "explain": "You can do it; the next step is to explain why it works.",
@@ -1251,7 +1298,7 @@ class Engine:
         question: str,
     ) -> schemas.EstimatesUpdated:
         """Save, and report the estimates and memories the event touched."""
-        self._save(learner_id, graph, [pack])
+        self._ready(learner_id, graph, [pack])
         after = self._records(learner_id, graph)
         asked_about = set(pack.questions[question].concepts)
         estimates = [
@@ -1264,11 +1311,13 @@ class Engine:
             for concept, record in sorted(after.memory.items())
             if concept in asked_about or before.memory.get(concept) != record
         ]
-        return schemas.EstimatesUpdated(
+        updated = schemas.EstimatesUpdated(
             attempt_id=self._record_id(str(attempt)),
             estimates=[self._mastery_view(e) for e in estimates],
             memory=[self._memory_view(m) for m in memory],
         )
+        self._write(learner_id, graph)
+        return updated
 
     # -------------------------------------------------------------- reviews
 

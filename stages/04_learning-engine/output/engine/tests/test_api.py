@@ -1059,7 +1059,19 @@ def test_the_why_says_worked_best_only_of_the_best_of_those_tried(
 
 
 @pytest.mark.parametrize(
-    "blank", [" ", "\t\n", "\u00a0\u00a0", "\u200b", "\ufeff", "\x00 "], ids=repr
+    "blank",
+    [
+        " ",
+        "\t\n",
+        "\u00a0\u00a0",
+        "\u200b",
+        "\ufeff",
+        "\x00 ",
+        "\u3164",
+        "\u2800",
+        "\u0301",
+    ],
+    ids=repr,
 )
 def test_text_that_is_only_spaces_is_refused_by_field(
     client: TestClient, blank: str

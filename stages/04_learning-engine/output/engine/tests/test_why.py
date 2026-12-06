@@ -11,7 +11,12 @@ import pytest
 from fastapi.testclient import TestClient
 from rdflib import Namespace, URIRef
 
-from engine.service import Engine, why_this_approach, why_this_concept
+from engine.service import (
+    Engine,
+    why_reviews_first,
+    why_this_approach,
+    why_this_concept,
+)
 from engine.store import GraphStore
 from engine.tests.conftest import (
     APPROACHES_GRAPH,
@@ -19,6 +24,7 @@ from engine.tests.conftest import (
     PACK_SLUG,
     SOCRATIC,
     WORKED,
+    Clock,
 )
 from engine.tests.test_api import attempt, concept, new_learner, next_step
 
@@ -39,13 +45,14 @@ def prefer(client: TestClient, learner_id: str, preference: str) -> None:
 def test_why_this_concept_says_only_what_is_so() -> None:
     carrying = why_this_concept("X", "carry_on", builds_on_something=True, ready=True)
     assert carrying == (
-        "Carrying on with X, because you have started it and it is not finished yet."
+        "Carrying on with X, because you have started it and there is more to do on it."
     )
     back = why_this_concept("X", "back", builds_on_something=True, ready=True)
-    # Nothing is said of how secure it looks: a learner can be sent back to a topic
-    # they are secure on but never finished.
+    # Nothing is said of how secure it looks, nor that it was never finished: a
+    # learner can be sent back to a topic they are secure on, or had finished once.
     assert back == (
-        "Going back to X, because it is not finished yet and later topics build on it."
+        "Going back to X, because there is more to do on it and later topics build "
+        "on it."
     )
     following = why_this_concept("X", "new", builds_on_something=True, ready=True)
     assert following == (
@@ -101,7 +108,7 @@ def test_a_learner_who_said_they_do_not_know_it_is_not_told_it_was_their_answers
     step = next_step(client, learner_id)
     assert step["concept"] == concept("gradient-of-a-curve")
     assert "Going back to" in step["why"], step["why"]
-    assert "it is not finished yet and later topics build on it" in step["why"]
+    assert "there is more to do on it and later topics build on it" in step["why"]
     assert "answers" not in step["why"], step["why"]
 
     # Right answers outside any lesson make them secure on it again. It is still
@@ -127,7 +134,8 @@ def test_a_second_step_on_a_topic_is_not_called_new_or_a_coming_back(
     assert second["concept"] == first["concept"]
     assert "new to you" not in second["why"], second["why"]
     assert "come back" not in second["why"], second["why"]
-    assert "You have not answered anything in a lesson on it yet" in second["why"]
+    assert "You are still at the teaching step on it" in second["why"], second["why"]
+    assert "not answered" not in second["why"]
     assert "once a topic is under way" in second["why"], second["why"]
 
 
@@ -170,7 +178,7 @@ def test_the_one_approach_left_is_said_to_be_what_is_left_not_a_preference(
     step = next_step(client, learner_id)
     assert step["approach"] == SOCRATIC
     assert "preferences" not in step["why"], step["why"]
-    assert "it is the only approach left once the others are left out" in step["why"]
+    assert "it is the only approach left once the rest are left out" in step["why"]
 
 
 def test_the_only_approach_there_is_is_said_to_be_the_only_one(
@@ -216,7 +224,7 @@ def test_when_no_approach_fits_everything_the_weaker_wish_gives_way_and_is_named
         ), step["why"]
         # Not "fits your profile": one thing on the profile had to give way.
         assert "fits" not in step["why"].split("No approach fits")[0], step["why"]
-        assert "the only approach left once the others are left out" in step["why"]
+        assert "the only approach left once the rest are left out" in step["why"]
 
 
 @pytest.mark.parametrize("setter", ["SetByLearner", "SetByTeacher"])
@@ -318,7 +326,7 @@ def because(chosen: str = A, **changes: object) -> str:
 
 def test_the_only_approach_is_said_to_be_the_only_one() -> None:
     assert because(allowed=1, left_out=True) == (
-        "it is the only approach left once the others are left out"
+        "it is the only approach left once the rest are left out"
     )
     assert because(allowed=1) == "it is the only approach there is for now"
 
@@ -349,6 +357,14 @@ def test_level_results_are_not_called_better_or_best() -> None:
         )
 
 
+def test_level_with_an_approach_that_went_well_is_not_called_none_went_well() -> None:
+    """One just under the line and one on it: level, and one of them went well."""
+    for chosen in (A, B):
+        assert because(chosen, went={A: 0.49, B: 0.5}) == (
+            "it has gone as well for you as any approach tried so far"
+        )
+
+
 def test_ahead_but_poorly_is_not_called_worked_best() -> None:
     said = because(went={A: 0.3, B: 0.1})
     assert "worked" not in said
@@ -369,10 +385,11 @@ def test_one_approach_tried_is_judged_on_its_own() -> None:
 
 
 def test_learners_like_you_are_named_only_when_it_went_well_for_them() -> None:
-    assert (
-        because(theirs={A: 0.7, B: 0.6}) == "it has worked well for learners like you"
-    )
-    not_known = "we do not yet know what suits you"
+    well = "it has worked well for learners like you"
+    assert because(theirs={A: 0.7, B: 0.6}) == well
+    # Said of any approach that went well for them, the best or not: it is true of both.
+    assert because(theirs={A: 0.6, B: 0.9}) == well
+    not_known = "we do not yet know what suits you at the start of a topic"
     assert because(theirs={A: 0.4}) == (
         f"{not_known}, and trying this one will help us find out"
     )
@@ -381,8 +398,8 @@ def test_learners_like_you_are_named_only_when_it_went_well_for_them() -> None:
     )
     assert because(usual=True) == f"{not_known}, and this is our usual starting point"
     assert because(context="later") == (
-        f"{not_known} once a topic is under way, and trying this one will help us "
-        "find out"
+        "we do not yet know what suits you once a topic is under way, and trying "
+        "this one will help us find out"
     )
 
 
@@ -452,6 +469,123 @@ def test_reviews_are_promised_only_to_a_learner_who_has_some(
     assert done["why"] == "You have finished every topic in this pack."
     also_done = next_step(client, answered)
     assert also_done["kind"] == "pack_complete"
+    # Only the one topic they answered on has reviews, so "them" would say too much.
     assert also_done["why"] == (
-        "You have finished every topic in this pack. Reviews will keep them fresh."
+        "You have finished every topic in this pack. Reviews will keep the topics "
+        "you have practised fresh."
+    )
+
+
+def test_a_learner_sent_back_to_a_topic_they_had_left_is_told_so(
+    client: TestClient, clock: Clock
+) -> None:
+    """They finish the first topic, move on, and get the next one wrong.
+
+    Belief in the first topic falls with it, and the engine sends them back.
+    That is a going back, not a carrying on; once they are answering on the
+    first topic again, the next step there is a carrying on.
+    """
+    learner_id = new_learner(client)
+
+    def answer(name: str, step: dict[str, str], **changes: object) -> None:
+        clock.forward(minutes=2)
+        body = attempt(learner_id, name, decision_id=step["decision_id"], **changes)
+        assert client.post("/events", json=body).status_code == 200
+
+    def following() -> dict[str, str]:
+        clock.forward(minutes=2)
+        return next_step(client, learner_id)
+
+    step = following()
+    answer("gradient-recall", step)
+    answer("gradient-transfer", step)
+    step = following()
+    answer("gradient-explain", step, explanation_score=0.9)
+    step = following()
+    assert step["concept"] == concept("first-principles")
+    for _ in range(6):
+        answer("first-principles-recall", step, success=False)
+        step = following()
+        if step["concept"] == concept("gradient-of-a-curve"):
+            break
+    assert step["concept"] == concept("gradient-of-a-curve"), "never sent back"
+    assert "Going back to" in step["why"], step["why"]
+    assert "Carrying on" not in step["why"], step["why"]
+
+    answer("gradient-recall", step)
+    step = following()
+    if step["concept"] == concept("gradient-of-a-curve"):
+        assert "Carrying on with" in step["why"], step["why"]
+        assert "Going back" not in step["why"], step["why"]
+
+
+def test_not_knowing_what_suits_is_said_only_of_the_part_of_a_topic_it_is_true_of(
+    client: TestClient, clock: Clock
+) -> None:
+    """Something is known of a learner's later steps before anything of their first.
+
+    So "we do not yet know what suits you" on its own would be untrue at the
+    start of the second topic, and would be followed at once by "it has gone
+    well for you so far".
+    """
+    learner_id = new_learner(client, age_band="Age18Plus")
+    whys: list[str] = []
+    for _ in range(12):
+        clock.forward(minutes=2)
+        step = next_step(client, learner_id)
+        whys.append(step["why"])
+        asked = step["question"]
+        name = asked.rsplit("/", 1)[-1] if asked else "gradient-recall"
+        clock.forward(minutes=2)
+        body = attempt(
+            learner_id, name, decision_id=step["decision_id"], explanation_score=0.9
+        )
+        client.post("/events", json=body)
+    unknown = [why for why in whys if "do not yet know what suits you" in why]
+    assert unknown, whys
+    for why in unknown:
+        assert (
+            "do not yet know what suits you at the start of a topic" in why
+            or "do not yet know what suits you once a topic is under way" in why
+        ), why
+
+
+def test_a_setting_that_no_approach_can_meet_is_set_aside_in_good_english(
+    client: TestClient, store: GraphStore
+) -> None:
+    approaches = store.read(APPROACHES_GRAPH)
+    for approach in (WORKED, SOCRATIC):
+        approaches.set((URIRef(approach), LP.sessionLength, LP.LongSession))
+    store.write(APPROACHES_GRAPH, approaches)
+    learner_id = new_learner(
+        client,
+        age_band="Age18Plus",
+        accommodations=[{"type": "ShorterSessions", "set_by": "SetByTeacher"}],
+    )
+    why = next_step(client, learner_id)["why"]
+    assert (
+        "No approach fits everything on your profile, so the setting for shorter "
+        "sessions is set aside for now." in why
+    ), why
+
+
+def test_a_learner_reads_their_own_words_as_their_own(client: TestClient) -> None:
+    learner_id = new_learner(client)
+    body = {
+        "kind": "preference",
+        "preference": "prefers_direct_explanations",
+        "statement": "Just tell me.",
+    }
+    profile = client.patch(f"/learners/{learner_id}/profile", json=body).json()
+    said = profile["corrections"][0]["statement"]
+    assert "In my own words: Just tell me." in said, said
+    assert "their" not in said
+
+
+def test_reviews_first_reads_as_english_for_one_topic_or_many() -> None:
+    assert why_reviews_first(3) == (
+        "3 topics are due for review, and going over them before they fade comes first."
+    )
+    assert why_reviews_first(1) == (
+        "1 topic is due for review, and going over it before it fades comes first."
     )

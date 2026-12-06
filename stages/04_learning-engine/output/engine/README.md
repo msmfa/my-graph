@@ -84,5 +84,5 @@ The settings are environment variables, listed in `../.env.example`.
 - **It has not met a real GraphDB.** See `../review.md`.
 - **It keeps no access log in its container**, because a request's address holds the learner's id. Started by hand with uvicorn, pass `--no-access-log` too.
 - **A preference of kind "other" is stored and shown, and changes nothing.** See `../review.md`.
-- **When the profile rules out every approach**, the least weighty wish is set aside and the learner is told which. See `../review.md`, item 17.
+- **When no approach fits everything on a profile**, each wish is kept, the weightiest first, if some approach still fits it with those already kept; one that cannot be kept is set aside and the learner is told which. See `../review.md`, item 17.
 - **Writes slow down as a learner's history grows**, because the whole graph is checked and rewritten on every event. See `../review.md`, "write load".

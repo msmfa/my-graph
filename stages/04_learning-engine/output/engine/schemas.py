@@ -10,6 +10,7 @@ graph. Learner records have short ids: ``l_7f3k9q2m.decision.3``.
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
@@ -34,9 +35,20 @@ def _readable(text: str) -> str:
     return text
 
 
+_DRAWN_BLANK = frozenset("\u115f\u1160\u2800\u3164\uffa0")
+"""Letters and symbols that are drawn as nothing: Hangul fillers and the blank Braille cell."""
+
+
 def _says_something(text: str) -> str:
-    """Refuse text that is nothing but spaces or characters that do not show."""
-    if not any(ch.isprintable() and not ch.isspace() for ch in text):
+    """Refuse text that is nothing but spaces or characters that do not show.
+
+    Something shows if it is a letter, digit, punctuation mark or symbol,
+    and is not one of the few of those that are drawn as a blank. A mark
+    that only sits on another character does not show by itself.
+    """
+    if not any(
+        unicodedata.category(ch)[0] in "LNPS" and ch not in _DRAWN_BLANK for ch in text
+    ):
         raise ValueError("this is blank")
     return text
 

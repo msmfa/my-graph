@@ -542,42 +542,54 @@ def test_reading_everyone_holds_up_no_ones_answer_and_loses_no_result(
 
 
 class FailingStore(InMemoryStore):
-    """Fails once, at a chosen moment, as a store does when the network drops."""
+    """Fails at a chosen moment, as a store does when the network drops."""
 
     def __init__(self) -> None:
         super().__init__()
         self.fail_listing = False
-        self.fail_catalog_after_next_write = False
-        self.dropped = False
-        self._armed = False
+        self.go_down_after_next_write = False
+        self.fail_after_next_drop = False
+        self.down = False
+
+    def _check(self) -> None:
+        if self.down:
+            raise StoreError("the graph store could not be reached")
 
     def graphs(self, prefix: str) -> list[str]:
+        self._check()
         if self.fail_listing:
             self.fail_listing = False
             raise StoreError("the graph store could not be reached")
         return super().graphs(prefix)
 
     def write(self, graph: str, data: Graph) -> None:
+        self._check()
         super().write(graph, data)
-        if self.fail_catalog_after_next_write and "/graph/learner/" in graph:
-            self.fail_catalog_after_next_write = False
-            self._armed = True
+        if self.go_down_after_next_write and "/graph/learner/" in graph:
+            self.go_down_after_next_write = False
+            self.down = True
 
     def read(self, graph: str) -> Graph:
-        if self._armed and graph == CATALOG_GRAPH:
-            self._armed = False
-            self.dropped = True
-            raise StoreError("the graph store could not be reached")
+        self._check()
         return super().read(graph)
 
+    def drop(self, graph: str) -> None:
+        self._check()
+        super().drop(graph)
+        if self.fail_after_next_drop:
+            self.fail_after_next_drop = False
+            raise StoreError("the graph store did not say whether the graph went")
 
-def failing_engine(validator: Validator, clock: Clock) -> tuple[FailingStore, Engine]:
+
+def failing_engine(
+    validator: Validator, clock: Clock, settings: EngineSettings | None = None
+) -> tuple[FailingStore, Engine]:
     store = FailingStore()
     seed(store)
     engine = Engine(
         store=store,
         validator=validator,
-        settings=EngineSettings(),
+        settings=settings or EngineSettings(),
         clock=clock,
         rng=random.Random(5),
     )
@@ -592,14 +604,8 @@ def test_a_reading_of_everyone_that_fails_is_tried_again_not_left_half_done(
     A reading that fails must not leave the engine believing one is still
     under way, or it would go on using what it held before for good.
     """
-    store = FailingStore()
-    seed(store)
-    engine = Engine(
-        store=store,
-        validator=validator,
-        settings=EngineSettings(similar_learners_cache_seconds=0.0),
-        clock=clock,
-        rng=random.Random(5),
+    store, engine = failing_engine(
+        validator, clock, EngineSettings(similar_learners_cache_seconds=0.0)
     )
     with TestClient(create_app(engine)) as client:
         others = [taught_socratically(client, went_well=True) for _ in range(6)]
@@ -618,27 +624,80 @@ def test_a_reading_of_everyone_that_fails_is_tried_again_not_left_half_done(
         assert same(engine.approach_beliefs(observer), UNINFORMED)
 
 
-def test_an_answer_that_was_saved_is_reported_saved_though_the_store_then_drops(
+def test_what_was_saved_is_reported_saved_though_the_store_then_goes_down(
     validator: Validator, clock: Clock
 ) -> None:
-    """Else the caller would send it again and the learner would have it twice."""
+    """Else the caller would send it again and the learner would have it twice.
+
+    The store goes down straight after the write and stays down, so nothing
+    that builds the answer may read the store after the write.
+    """
     store, engine = failing_engine(validator, clock)
     with TestClient(create_app(engine)) as client:
+        others = [taught_socratically(client, went_well=True) for _ in range(6)]
         learner_id = new_learner(client, **ADULT)
+        assert not same(engine.approach_beliefs(learner_id), UNINFORMED)
         step = next_step(client, learner_id)
-        store.fail_catalog_after_next_write = True
-        answered = client.post(
-            "/events",
-            json=attempt(
-                learner_id, "gradient-recall", decision_id=step["decision_id"]
-            ),
+        profile = f"/learners/{learner_id}/profile"
+        known = {"pack": PACK_SLUG, "concept": concept("gradient-of-a-curve")}
+        outcome = {
+            "kind": "delayed_outcome",
+            "decision_id": step["decision_id"],
+            "delayed_recall": 1.0,
+            "transfer_success": 1.0,
+            "hint_use": 0.0,
+        }
+        answered = attempt(
+            learner_id, "gradient-recall", decision_id=step["decision_id"]
         )
-        assert store.dropped, "the store never dropped"
-        assert answered.status_code == 200, answered.text
+        words = {"kind": "preference", "preference": "other", "statement": "x"}
+        asking = {
+            "kind": "next_step_request",
+            "learner_id": learner_id,
+            "pack": PACK_SLUG,
+        }
+        writes = {
+            "answer": lambda: client.post("/events", json=answered),
+            "knows": lambda: client.patch(
+                profile, json={"kind": "knows_this", **known}
+            ),
+            "preference": lambda: client.patch(profile, json=words),
+            "reward": lambda: client.post("/rewards", json=outcome),
+            "next step": lambda: client.post("/sessions/s/next-step", json=asking),
+        }
+        for what, write in writes.items():
+            before = len(learner_graph(store, learner_id))
+            store.go_down_after_next_write = True
+            response = write()
+            assert store.down, f"{what}: the store never went down"
+            store.down = False
+            assert response.status_code == 200, (what, response.text)
+            assert len(learner_graph(store, learner_id)) > before, what
         graph = learner_graph(store, learner_id)
         assert len(list(graph.subjects(RDF.type, LP.Attempt))) == 1
-        # What is held about similar learners was dropped, and is read afresh.
-        assert same(engine.approach_beliefs(learner_id), UNINFORMED)
+
+        # What was held about similar learners was dropped when it could not be
+        # kept in step, so a change made behind the engine's back is now seen:
+        # three of the six go, leaving three and this learner, too few to use.
+        for gone in others[:3]:
+            store.drop(f"{BASE}graph/learner/{gone}")
+        assert same(engine.approach_beliefs(new_learner(client, **ADULT)), UNINFORMED)
+
+
+def test_a_delete_the_store_did_not_confirm_still_leaves_nothing_held(
+    validator: Validator, clock: Clock
+) -> None:
+    """The graph went, but the store failed before saying so."""
+    store, engine = failing_engine(validator, clock)
+    with TestClient(create_app(engine)) as client:
+        others = [taught_socratically(client, went_well=True) for _ in range(5)]
+        observer = new_learner(client, **ADULT)
+        assert not same(engine.approach_beliefs(observer), UNINFORMED)
+        store.fail_after_next_drop = True
+        assert client.delete(f"/learners/{others[0]}").status_code == 503
+        # Four are left, too few to use: nothing of the deleted learner is held.
+        assert same(engine.approach_beliefs(observer), UNINFORMED)
+        assert client.delete(f"/learners/{others[0]}").status_code == 404
 
 
 # --------------------------------------------------- a pack republished
