@@ -106,11 +106,16 @@ def why_reviews_first(due: int) -> str:
 def why_this_concept(
     label: str, reason: str, *, builds_on_something: bool, ready: bool
 ) -> str:
-    """The first sentence of a why: which concept, and the true reason for it."""
-    if reason == "carry_on":
+    """The first sentence of a why: which concept, and the true reason for it.
+
+    Nothing is said of what the learner was doing just before ("carrying
+    on", "returning"). Not every step the engine gives is kept: "reviews
+    first" and "you have finished" leave no record, so it cannot know.
+    """
+    if reason == "more":
         return (
-            f"Carrying on with {label}, because you have started it and there is "
-            "more to do on it."
+            f"Next is {label}, because you have started it and there is more to do "
+            "on it."
         )
     if reason == "back":
         # Nothing is said of how secure it looks, or of its never having been
@@ -120,10 +125,6 @@ def why_this_concept(
             f"Going back to {label}, because there is more to do on it and later "
             "topics build on it."
         )
-    if reason == "return":
-        # Left for another topic and now here again. Why it was left is not
-        # said: it may have been finished and slipped, or left half done.
-        return f"Returning to {label}, because there is more to do on it."
     if not builds_on_something:
         return (
             f"Starting with {label}, because nothing else in this subject comes "
@@ -161,10 +162,12 @@ def why_this_approach(
 
     "Best" and "better" are said only of a clear lead, and "worked" or
     "gone well" only of a result that was good. Every sentence about
-    results names the part of a topic they come from, since a learner reads
-    "the approaches tried with you" as everything tried with them; and when
-    some approaches are left out, it speaks only of those still open, since
-    one left out may have gone better than any of them.
+    results names the part of a topic they come from, since a learner
+    would read it as everything tried with them. When some approaches are
+    left out, a comparison speaks only of those that can still be used,
+    since one left out may have gone better than any of them. Of an
+    approach with no results yet, only that is said: nothing about the
+    others.
     """
     if allowed == 1:
         if left_out:
@@ -173,20 +176,17 @@ def why_this_approach(
     where = (
         "once a topic is under way" if context == "later" else "at the start of a topic"
     )
-    tried = (
-        "the approaches still open that have been tried with you"
-        if left_out
-        else "the approaches tried with you"
-    )
+    usable = " we can still use" if left_out else ""
     if chosen in went and len(went) > 1:
         mine = went[chosen]
         rest = max(value for name, value in went.items() if name != chosen)
         if mine > rest + LEVEL:
             if mine >= WENT_WELL:
-                return f"it has worked best for you so far, out of {tried} {where}"
+                best = f"{where} it has worked best for you so far"
+                return f"{best}, out of the approaches{usable}" if left_out else best
             return (
-                f"none of {tried} {where} has gone well yet, and this one has gone "
-                "least badly"
+                f"{where} no approach{usable} has gone well for you yet, and this "
+                "one has gone least badly"
             )
         if mine < rest - LEVEL:
             return (
@@ -194,10 +194,10 @@ def why_this_approach(
                 f"better for you {where}"
             )
         if max(mine, rest) >= WENT_WELL:
-            return f"it has gone as well for you as any of {tried} {where}"
+            return f"{where} it has gone as well for you so far as any approach{usable}"
         return (
-            f"none of {tried} {where} has gone well yet, and one more try of this "
-            "one will help tell them apart"
+            f"{where} no approach{usable} has gone well for you yet, and one more "
+            "try of this one will help tell them apart"
         )
     if chosen in went:
         if went[chosen] >= WENT_WELL:
@@ -206,16 +206,12 @@ def why_this_approach(
             f"it has not gone well for you so far {where}, and one more try will "
             "show whether that was chance"
         )
-    if went:
-        return (
-            f"we are finding out whether it suits you better {where} than what has "
-            "been tried at that point so far"
-        )
-    if chosen in theirs and theirs[chosen] >= WENT_WELL:
+    if not went and chosen in theirs and theirs[chosen] >= WENT_WELL:
         return f"it has worked well {where} for learners like you"
+    unknown = f"we do not yet know how well it suits you {where}"
     if usual:
-        return f"we do not yet know what suits you {where}, and this is our usual starting point"
-    return f"we do not yet know what suits you {where}, and trying this one will help us find out"
+        return f"{unknown}, and it is our usual starting point"
+    return f"{unknown}, and trying it will help us find out"
 
 
 @dataclass
@@ -649,23 +645,30 @@ class Engine:
         )
         learner = str(self._v.learner(learner_id))
         concepts: list[schemas.MapConcept] = []
-        for row in rows:
-            if str(row.get("learner")) != learner:
-                continue
-            mastery = row.get("mastery")
-            review = row.get("nextReviewAt")
-            concepts.append(
-                schemas.MapConcept(
-                    concept=str(row["concept"]),
-                    label=str(row["label"]),
-                    mastery=None if mastery is None else float(str(mastery)),
-                    mastered=str(row["mastered"]).lower() == "true",
-                    ready=str(row["ready"]).lower() == "true",
-                    next_review_at=None
-                    if review is None
-                    else datetime.fromisoformat(str(review)),
+        try:
+            for row in rows:
+                if str(row.get("learner")) != learner:
+                    continue
+                mastery = row.get("mastery")
+                review = row.get("nextReviewAt")
+                concepts.append(
+                    schemas.MapConcept(
+                        concept=str(row["concept"]),
+                        label=str(row["label"]),
+                        mastery=None if mastery is None else float(str(mastery)),
+                        mastered=str(row["mastered"]).lower() == "true",
+                        ready=str(row["ready"]).lower() == "true",
+                        next_review_at=None
+                        if review is None
+                        else datetime.fromisoformat(str(review)),
+                    )
                 )
-            )
+        except (KeyError, ValueError) as unreadable:
+            # The rows are the store's answer to a fixed query over checked
+            # data: values that cannot be read are the store's failure.
+            raise StoreError(
+                "the graph store's answer was not a learner's map"
+            ) from unreadable
         return schemas.LearnerMap(
             learner_id=learner_id,
             pack=pack.slug,
@@ -713,6 +716,18 @@ class Engine:
             for concept in concepts:
                 latest[concept] = max(when, latest.get(concept, when))
         return latest
+
+    @staticmethod
+    def _builds_on(pack: Pack, concept: str) -> set[str]:
+        """Every concept that builds on this one, directly or through others."""
+        found: set[str] = set()
+        frontier = [concept]
+        while frontier:
+            for dependent in pack.concepts.dependents[frontier.pop()]:
+                if dependent not in found:
+                    found.add(dependent)
+                    frontier.append(dependent)
+        return found
 
     def _preferences(self, records: LearnerRecords) -> set[str]:
         """The preferences in force. Of the two about style, the later one wins."""
@@ -1026,30 +1041,23 @@ class Engine:
             in_progress = [c for c in candidates if c in taught]
             if in_progress:
                 concept = max(in_progress, key=lambda c: (taught[c], c))
-                # A carrying on only if the last step they were given was on this
-                # topic. Otherwise they have been on another topic since: a going
-                # back if a topic taught since builds on this one, and a
-                # returning if none does.
-                last = taught[concept]
-                latest = max(
-                    records.decisions, key=lambda d: (d.at, d.number), default=None
-                )
-                if latest is not None and latest.concept == concept:
-                    reason = "carry_on"
-                elif any(
-                    taught[d] > last
-                    for d in pack.concepts.dependents[concept]
-                    if d in taught
-                ):
-                    reason = "back"
-                else:
-                    reason = "return"
             else:
                 concept = min(
                     candidates, key=lambda c: (len(pack.concepts.requires[c]), c)
                 )
-                went_past = any(d in taught for d in pack.concepts.dependents[concept])
-                reason = "back" if went_past else "new"
+            # A going back if something that builds on it, however far on, has
+            # been taught since the learner was last on it. Otherwise it is one
+            # they have started if they have been given a step on it and have
+            # answered in a lesson on it; an answer to a question on it given
+            # in another topic's lesson is not a start.
+            later = [taught[d] for d in self._builds_on(pack, concept) if d in taught]
+            given = any(d.concept == concept for d in records.decisions)
+            if later and (concept not in taught or max(later) > taught[concept]):
+                reason = "back"
+            elif given and concept in taught:
+                reason = "more"
+            else:
+                reason = "new"
 
             estimate = records.estimates.get(concept)
             if estimate is not None and estimate.can_apply and not estimate.can_explain:

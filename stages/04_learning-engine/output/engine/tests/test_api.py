@@ -449,7 +449,7 @@ def test_next_step_carries_on_with_a_concept_until_it_is_secure(
     second = next_step(client, learner_id)
     assert second["concept"] == first["concept"]
     assert second["activity"] == "practise"
-    assert "carrying on" in second["why"].lower()
+    assert "you have started it and there is more to do on it" in second["why"]
 
 
 def test_next_step_moves_on_and_asks_for_an_explanation(client: TestClient) -> None:
@@ -979,7 +979,7 @@ def test_a_new_learners_first_why_claims_nothing_has_worked_yet(
         with TestClient(create_app(engine)) as client:
             step = next_step(client, new_learner(client, age_band="Age18Plus"))
         chosen.add(step["approach"])
-        assert "do not yet know what suits you" in step["why"], step["why"]
+        assert "do not yet know how well it suits you" in step["why"], step["why"]
         assert "worked" not in step["why"], step["why"]
         if step["approach"] == WORKED:
             assert "usual starting point" in step["why"]
@@ -1021,9 +1021,10 @@ def test_the_why_never_says_an_approach_worked_when_it_did_not(
         if third["approach"] == second["approach"]:
             assert "has not gone well" in third["why"], third["why"]
         else:
-            assert "finding out whether it suits you better" in third["why"], third[
-                "why"
-            ]
+            assert (
+                "do not yet know how well it suits you once a topic is under way"
+                in third["why"]
+            ), third["why"]
 
 
 def test_the_why_says_worked_best_only_of_the_best_of_those_tried(

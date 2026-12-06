@@ -43,9 +43,12 @@ def prefer(client: TestClient, learner_id: str, preference: str) -> None:
 
 
 def test_why_this_concept_says_only_what_is_so() -> None:
-    carrying = why_this_concept("X", "carry_on", builds_on_something=True, ready=True)
-    assert carrying == (
-        "Carrying on with X, because you have started it and there is more to do on it."
+    # Nothing is said of what the learner was doing just before. The engine
+    # does not keep every step it gives ("reviews first" and "you have finished"
+    # leave no record), so "carrying on" and "returning" are not its to say.
+    more = why_this_concept("X", "more", builds_on_something=True, ready=True)
+    assert more == (
+        "Next is X, because you have started it and there is more to do on it."
     )
     back = why_this_concept("X", "back", builds_on_something=True, ready=True)
     # Nothing is said of how secure it looks, nor that it was never finished: a
@@ -54,10 +57,6 @@ def test_why_this_concept_says_only_what_is_so() -> None:
         "Going back to X, because there is more to do on it and later topics build "
         "on it."
     )
-    # Left for another topic that does not build on it, and now here again:
-    # neither a carrying on nor a going back to what later topics build on.
-    again = why_this_concept("X", "return", builds_on_something=True, ready=True)
-    assert again == "Returning to X, because there is more to do on it."
     following = why_this_concept("X", "new", builds_on_something=True, ready=True)
     assert following == (
         "Next is X, because you are secure on everything it builds on."
@@ -87,7 +86,7 @@ def test_a_learner_who_can_do_it_is_not_told_it_is_not_secure(
     step = next_step(client, learner_id)
     assert step["activity"] == "explain"
     assert "not secure" not in step["why"], step["why"]
-    assert "Carrying on with" in step["why"]
+    assert "because you have started it and there is more to do on it" in step["why"]
     assert "explain why it works" in step["why"]
 
 
@@ -116,16 +115,18 @@ def test_a_learner_who_said_they_do_not_know_it_is_not_told_it_was_their_answers
     assert "answers" not in step["why"], step["why"]
 
     # Right answers outside any lesson make them secure on it again, and the
-    # engine takes them on to the topic they had been on. The last step they
-    # were given was on another topic, so this is not a carrying on.
+    # engine takes them on to the topic they had been on.
     for name in ("gradient-recall", "gradient-transfer") * 3:
         clock.forward(minutes=2)
         client.post("/events", json=attempt(learner_id, name))
     clock.forward(minutes=2)
     step = next_step(client, learner_id)
     assert step["concept"] == concept("first-principles")
-    assert "Returning to" in step["why"], step["why"]
-    assert "Carrying on" not in step["why"], step["why"]
+    assert (
+        "Next is" in step["why"]
+        and "because you have started it and there is more to do on it" in step["why"]
+    ), step["why"]
+    assert "Going back" not in step["why"], step["why"]
     assert "not secure" not in step["why"], step["why"]
     assert "not yet secure" not in step["why"], step["why"]
 
@@ -347,8 +348,7 @@ def test_the_only_approach_is_said_to_be_the_only_one() -> None:
 
 def test_best_is_said_only_of_an_approach_clearly_ahead_that_has_gone_well() -> None:
     assert because(went={A: 0.8, B: 0.4}) == (
-        "it has worked best for you so far, out of the approaches tried with you "
-        "at the start of a topic"
+        "at the start of a topic it has worked best for you so far"
     )
     assert because(went={A: 0.4, B: 0.8}) == (
         "we are checking it once more against an approach that has gone better "
@@ -363,14 +363,13 @@ def test_level_results_are_not_called_better_or_best() -> None:
         said = because(chosen, went=level)
         assert "best" not in said and "better" not in said, said
         assert said == (
-            "none of the approaches tried with you at the start of a topic has "
-            "gone well yet, and one more try of this one will help tell them apart"
+            "at the start of a topic no approach has gone well for you yet, and "
+            "one more try of this one will help tell them apart"
         )
     good = {A: 0.8, B: 0.8 + 1e-12}
     for chosen in (A, B):
         assert because(chosen, went=good) == (
-            "it has gone as well for you as any of the approaches tried with you "
-            "at the start of a topic"
+            "at the start of a topic it has gone as well for you so far as any approach"
         )
 
 
@@ -378,8 +377,7 @@ def test_level_with_an_approach_that_went_well_is_not_called_none_went_well() ->
     """One just under the line and one on it: level, and one of them went well."""
     for chosen in (A, B):
         assert because(chosen, went={A: 0.49, B: 0.5}) == (
-            "it has gone as well for you as any of the approaches tried with you "
-            "at the start of a topic"
+            "at the start of a topic it has gone as well for you so far as any approach"
         )
 
 
@@ -387,8 +385,8 @@ def test_ahead_but_poorly_is_not_called_worked_best() -> None:
     said = because(went={A: 0.3, B: 0.1})
     assert "worked" not in said
     assert said == (
-        "none of the approaches tried with you at the start of a topic has gone "
-        "well yet, and this one has gone least badly"
+        "at the start of a topic no approach has gone well for you yet, and this "
+        "one has gone least badly"
     )
 
 
@@ -400,9 +398,33 @@ def test_one_approach_tried_is_judged_on_its_own() -> None:
         "it has not gone well for you so far at the start of a topic, and one more "
         "try will show whether that was chance"
     )
-    assert because(B, went={A: 0.9}) == (
-        "we are finding out whether it suits you better at the start of a topic "
-        "than what has been tried at that point so far"
+
+
+def test_of_an_approach_with_no_results_only_that_is_said() -> None:
+    """Nothing is claimed about the other approaches, tried or left out.
+
+    Others may have results, and one left out by the profile may have gone
+    well: "we do not yet know what suits you" would be untrue of both.
+    """
+    not_known = "we do not yet know how well it suits you at the start of a topic"
+    for known in (
+        {},
+        {"went": {A: 0.9}},
+        {"went": {A: 0.1}},
+        {"allowed": 2, "left_out": True},
+        {"allowed": 2, "left_out": True, "went": {A: 0.9}},
+        {"theirs": {B: 0.4}},
+        {"theirs": {A: 0.9}},
+    ):
+        assert because(B, **known) == (
+            f"{not_known}, and trying it will help us find out"
+        ), known
+        assert because(B, usual=True, **known) == (
+            f"{not_known}, and it is our usual starting point"
+        ), known
+    assert because(B, context="later") == (
+        "we do not yet know how well it suits you once a topic is under way, and "
+        "trying it will help us find out"
     )
 
 
@@ -444,28 +466,28 @@ def test_what_is_said_of_results_names_the_part_of_a_topic_they_come_from(
 def test_an_approach_left_out_is_not_counted_among_those_it_is_best_of() -> None:
     """With three approaches, the one that went best can be the one left out.
 
-    What went is then known only of the approaches still open, so "the
-    approaches tried with you" would claim too much.
+    What went is then known only of the approaches that can still be used,
+    so "best" or "no approach" on its own would claim too much.
     """
-    still_open = "the approaches still open that have been tried with you"
 
     def said(**known: object) -> str:
         return because(A, allowed=2, left_out=True, **known)
 
     assert said(went={A: 0.8, B: 0.4}) == (
-        f"it has worked best for you so far, out of {still_open} at the start of "
-        "a topic"
+        "at the start of a topic it has worked best for you so far, out of the "
+        "approaches we can still use"
     )
     assert said(went={A: 0.8, B: 0.8}) == (
-        f"it has gone as well for you as any of {still_open} at the start of a topic"
+        "at the start of a topic it has gone as well for you so far as any "
+        "approach we can still use"
     )
     assert said(went={A: 0.3, B: 0.1}) == (
-        f"none of {still_open} at the start of a topic has gone well yet, and this "
-        "one has gone least badly"
+        "at the start of a topic no approach we can still use has gone well for "
+        "you yet, and this one has gone least badly"
     )
     assert said(went={A: 0.1, B: 0.1}) == (
-        f"none of {still_open} at the start of a topic has gone well yet, and one "
-        "more try of this one will help tell them apart"
+        "at the start of a topic no approach we can still use has gone well for "
+        "you yet, and one more try of this one will help tell them apart"
     )
 
 
@@ -474,18 +496,10 @@ def test_learners_like_you_are_named_only_when_it_went_well_for_them() -> None:
     assert because(theirs={A: 0.7, B: 0.6}) == well
     # Said of any approach that went well for them, the best or not: it is true of both.
     assert because(theirs={A: 0.6, B: 0.9}) == well
-    not_known = "we do not yet know what suits you at the start of a topic"
-    assert because(theirs={A: 0.4}) == (
-        f"{not_known}, and trying this one will help us find out"
-    )
-    assert because(theirs={B: 0.9}) == (
-        f"{not_known}, and trying this one will help us find out"
-    )
-    assert because(usual=True) == f"{not_known}, and this is our usual starting point"
-    assert because(context="later") == (
-        "we do not yet know what suits you once a topic is under way, and trying "
-        "this one will help us find out"
-    )
+    assert "learners like you" not in because(theirs={A: 0.4})
+    assert "learners like you" not in because(theirs={B: 0.9})
+    # The learner's own results on this approach come before anyone else's.
+    assert "learners like you" not in because(went={A: 0.2}, theirs={A: 0.9})
 
 
 def test_a_learner_who_struggles_the_same_with_everything_is_not_told_of_a_best(
@@ -567,8 +581,8 @@ def test_a_learner_sent_back_to_a_topic_they_had_left_is_told_so(
     """They finish the first topic, move on, and get the next one wrong.
 
     Belief in the first topic falls with it, and the engine sends them back.
-    That is a going back, not a carrying on; once they are answering on the
-    first topic again, the next step there is a carrying on.
+    That is a going back. Once they are answering on the first topic again,
+    the next step there is no longer one: nothing has been taught since.
     """
     learner_id = new_learner(client)
 
@@ -595,27 +609,28 @@ def test_a_learner_sent_back_to_a_topic_they_had_left_is_told_so(
             break
     assert step["concept"] == concept("gradient-of-a-curve"), "never sent back"
     assert "Going back to" in step["why"], step["why"]
-    assert "Carrying on" not in step["why"], step["why"]
 
-    # Still not right on it: the next step is the same topic, and now it is a
-    # carrying on, though a topic that builds on it was taught earlier.
+    # Still not right on it: the next step is the same topic. A topic that
+    # builds on it was taught earlier, but not since they were last on it.
     answer("gradient-recall", step, success=False)
     step = following()
     assert step["concept"] == concept("gradient-of-a-curve")
-    assert "Carrying on with" in step["why"], step["why"]
+    assert "because you have started it and there is more to do on it" in step["why"], (
+        step["why"]
+    )
     assert "Going back" not in step["why"], step["why"]
 
-    # Right again, and the engine returns them to the topic they had been on.
-    # Nothing taught since builds on that one, and they were elsewhere in
-    # between: neither a carrying on nor a going back.
+    # Right again, and the engine takes them on to the topic they had been
+    # on. Nothing taught since builds on that one: not a going back either.
     for _ in range(6):
         answer("gradient-recall", step)
         step = following()
         if step["concept"] != concept("gradient-of-a-curve"):
             break
     assert step["concept"] == concept("first-principles"), step
-    assert "Returning to" in step["why"], step["why"]
-    assert "Carrying on" not in step["why"], step["why"]
+    assert "because you have started it and there is more to do on it" in step["why"], (
+        step["why"]
+    )
     assert "Going back" not in step["why"], step["why"]
 
 
@@ -671,9 +686,155 @@ def test_a_learner_back_on_a_topic_after_one_that_does_not_build_on_it_is_told_s
     assert client.post("/events", json=wrong).status_code == 200
     step = following()
     assert step["concept"] == concept("rational-powers"), step
-    assert "Returning to" in step["why"], step["why"]
+    assert (
+        "Next is" in step["why"]
+        and "because you have started it and there is more to do on it" in step["why"]
+    ), step["why"]
     assert "Carrying on" not in step["why"], step["why"]
     assert "later topics build on it" not in step["why"], step["why"]
+
+
+def knows(client: TestClient, learner_id: str, *names: str) -> None:
+    for name in names:
+        body = {"kind": "knows_this", "pack": PACK_SLUG, "concept": concept(name)}
+        patched = client.patch(f"/learners/{learner_id}/profile", json=body)
+        assert patched.status_code == 200, patched.text
+
+
+def test_a_learner_told_they_had_finished_is_not_told_they_are_carrying_on(
+    client: TestClient, clock: Clock
+) -> None:
+    """They finish the last topic and are told the pack is done.
+
+    Days later a wrong answer in a review reopens that topic. The last step
+    the engine recorded was on it, but the learner was told in between that
+    they had finished: "you have finished" leaves no record, so the engine
+    cannot claim to know what came just before.
+    """
+    learner_id = new_learner(client)
+    knows(
+        client,
+        learner_id,
+        "gradient-of-a-curve",
+        "first-principles",
+        "power-rule",
+        "differentiating-polynomials",
+        "rational-powers",
+        "stationary-points",
+        "tangents-and-normals",
+    )
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    for _ in range(10):
+        if step["kind"] != "decision":
+            break
+        assert step["concept"] == concept("nature-of-stationary-points")
+        clock.forward(minutes=2)
+        body = attempt(
+            learner_id,
+            "nature-explain",
+            decision_id=step["decision_id"],
+            explanation_score=0.9,
+        )
+        assert client.post("/events", json=body).status_code == 200
+        clock.forward(minutes=2)
+        step = next_step(client, learner_id)
+    assert step["kind"] == "pack_complete", step
+
+    clock.forward(days=10)
+    wrong = attempt(learner_id, "nature-explain", success=False)
+    assert client.post("/events", json=wrong).status_code == 200
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("nature-of-stationary-points"), step
+    assert "Carrying on" not in step["why"], step["why"]
+    assert (
+        "Next is" in step["why"]
+        and "because you have started it and there is more to do on it" in step["why"]
+    ), step["why"]
+
+
+def test_a_topic_answered_on_in_another_topics_lesson_is_not_called_started(
+    client: TestClient, clock: Clock
+) -> None:
+    """In a lesson on one topic the learner also answers a question on the next.
+
+    They have never been given a step on that next topic, so when its turn
+    comes it is not one they "have started", and the approach is rightly
+    said to be untried "at the start of a topic".
+    """
+    learner_id = new_learner(client)
+    knows(client, learner_id, "gradient-of-a-curve", "first-principles")
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("power-rule")
+    for name in (
+        "power-rule-recall",
+        "power-rule-transfer",
+        "power-rule-recall",
+        "rational-powers-apply",
+    ):
+        clock.forward(minutes=2)
+        body = attempt(learner_id, name, decision_id=step["decision_id"])
+        assert client.post("/events", json=body).status_code == 200
+    for _ in range(8):
+        clock.forward(minutes=2)
+        step = next_step(client, learner_id)
+        if step["concept"] != concept("power-rule"):
+            break
+        clock.forward(minutes=2)
+        body = attempt(
+            learner_id,
+            "power-rule-explain",
+            decision_id=step["decision_id"],
+            explanation_score=0.9,
+        )
+        assert client.post("/events", json=body).status_code == 200
+    assert step["concept"] == concept("rational-powers"), step
+    assert "you have started it" not in step["why"], step["why"]
+    assert "Returning" not in step["why"], step["why"]
+    assert "at the start of a topic" in step["why"], step["why"]
+
+
+def test_a_topic_far_behind_what_has_been_taught_is_a_going_back(
+    client: TestClient, clock: Clock
+) -> None:
+    """Lessons on a later topic, then "I do not know" of the very first one.
+
+    The topic taught builds on the first one through others in between. The
+    learner is going back, and is not told they are "starting".
+    """
+    learner_id = new_learner(client)
+    knows(client, learner_id, "gradient-of-a-curve", "first-principles", "power-rule")
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("differentiating-polynomials")
+    for _ in range(10):
+        clock.forward(minutes=2)
+        body = attempt(
+            learner_id,
+            "polynomial-apply",
+            decision_id=step["decision_id"],
+            explanation_score=0.9,
+        )
+        assert client.post("/events", json=body).status_code == 200
+        clock.forward(minutes=2)
+        step = next_step(client, learner_id)
+        if step["concept"] != concept("differentiating-polynomials"):
+            break
+    assert step["concept"] != concept("differentiating-polynomials"), "never finished"
+    clock.forward(minutes=2)
+    gradient = {"pack": PACK_SLUG, "concept": concept("gradient-of-a-curve")}
+    changed = client.patch(
+        f"/learners/{learner_id}/profile",
+        json={"kind": "does_not_know_this", **gradient},
+    )
+    assert changed.status_code == 200, changed.text
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("gradient-of-a-curve"), step
+    assert "Going back to" in step["why"], step["why"]
+    assert "Starting with" not in step["why"], step["why"]
 
 
 def test_a_learner_placed_by_answers_outside_lessons_is_not_told_of_a_teaching_step(
@@ -710,9 +871,9 @@ def test_not_knowing_what_suits_is_said_only_of_the_part_of_a_topic_it_is_true_o
 ) -> None:
     """Something is known of a learner's later steps before anything of their first.
 
-    So "we do not yet know what suits you" on its own would be untrue at the
-    start of the second topic, and would be followed at once by "it has gone
-    well for you so far".
+    So "we do not yet know" on its own would be untrue at the start of the
+    second topic, and would be followed at once by "it has gone well for you
+    so far".
     """
     learner_id = new_learner(client, age_band="Age18Plus")
     whys: list[str] = []
@@ -732,12 +893,13 @@ def test_not_knowing_what_suits_is_said_only_of_the_part_of_a_topic_it_is_true_o
         said = why[why.index("The approach is") :]
         parts = ("at the start of a topic" in said, "once a topic is under way" in said)
         assert parts in ((True, False), (False, True)), why
-    unknown = [why for why in whys if "do not yet know what suits you" in why]
+        assert "Carrying on" not in why and "Returning" not in why, why
+    unknown = [why for why in whys if "do not yet know" in why]
     assert unknown, whys
     for why in unknown:
         assert (
-            "do not yet know what suits you at the start of a topic" in why
-            or "do not yet know what suits you once a topic is under way" in why
+            "do not yet know how well it suits you at the start of a topic" in why
+            or "do not yet know how well it suits you once a topic is under way" in why
         ), why
 
 

@@ -700,6 +700,47 @@ def test_a_delete_the_store_did_not_confirm_still_leaves_nothing_held(
         assert client.delete(f"/learners/{others[0]}").status_code == 404
 
 
+class OddMapStore(InMemoryStore):
+    """Answers a query with rows whose values are not what was asked for."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.spoil: str | None = None
+
+    def select(self, query: str, graphs: Any) -> list[dict[str, Any]]:
+        rows = super().select(query, graphs)
+        if self.spoil is None:
+            return rows
+        if self.spoil == "missing":
+            return [{"learner": row["learner"]} for row in rows if "learner" in row]
+        return [{**row, self.spoil: Literal("not what was asked for")} for row in rows]
+
+
+@pytest.mark.parametrize("spoil", ["mastery", "nextReviewAt", "missing"])
+def test_a_map_the_store_garbles_is_the_stores_failure(
+    validator: Validator, clock: Clock, spoil: str
+) -> None:
+    """Values that cannot be read are a store failure, not a fault in the engine."""
+    store = OddMapStore()
+    seed(store)
+    engine = Engine(
+        store=store,
+        validator=validator,
+        settings=EngineSettings(),
+        clock=clock,
+        rng=random.Random(5),
+    )
+    with TestClient(create_app(engine), raise_server_exceptions=False) as client:
+        learner_id = new_learner(client)
+        client.post("/events", json=attempt(learner_id, "gradient-recall"))
+        path = f"/learners/{learner_id}/map?pack={PACK_SLUG}"
+        assert client.get(path).status_code == 200
+        store.spoil = spoil
+        garbled = client.get(path)
+        assert garbled.status_code == 503, garbled.text
+        assert garbled.json()["code"] == "store_unavailable"
+
+
 class StoppingFailingStore(StoppingStore):
     """Stops after reading one learner, and can fail just after a delete went."""
 
@@ -842,7 +883,9 @@ def test_a_lesson_is_still_a_lesson_when_its_question_is_dropped_from_the_pack(
     following = next_step(client, learner_id)
     assert following["concept"] == step["concept"]
     assert following["activity"] == "practise", following
-    assert "Carrying on with" in following["why"], following["why"]
+    assert (
+        "because you have started it and there is more to do on it" in following["why"]
+    ), following["why"]
 
 
 def test_reading_a_learner_after_a_republish_changes_nothing(
