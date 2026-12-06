@@ -9,6 +9,7 @@ import pytest
 
 from engine.bandit import (
     Arm,
+    AttemptSummary,
     Outcome,
     RewardWeights,
     choose,
@@ -18,10 +19,15 @@ from engine.bandit import (
     prior_from_similar,
     proxy_value,
     reward,
-    AttemptSummary,
 )
 
 APPROACHES = ["worked-example-first", "socratic-contrast", "faded-steps"]
+
+
+def same(arm: Arm, alpha: float, beta: float) -> bool:
+    return arm.alpha == pytest.approx(alpha) and arm.beta == pytest.approx(beta)
+
+
 DEFAULT = "worked-example-first"
 WEIGHTS = RewardWeights()
 
@@ -52,7 +58,7 @@ def test_priors_come_from_similar_learners_but_stay_weak() -> None:
     similar = [Outcome("socratic-contrast", 0.9, 1.0)] * 40
     arms = prior_from_similar(APPROACHES, similar, default=DEFAULT, strength=4.0)
     # 40 results worth 36 successes and 4 failures, scaled by 4 / 40.
-    assert arms["socratic-contrast"] == Arm(pytest.approx(1 + 3.6), pytest.approx(1 + 0.4))
+    assert same(arms["socratic-contrast"], 1 + 3.6, 1 + 0.4)
     assert arms[DEFAULT] == Arm(1.0, 1.0)
     assert arms["socratic-contrast"].mean > arms[DEFAULT].mean
 
@@ -60,7 +66,7 @@ def test_priors_come_from_similar_learners_but_stay_weak() -> None:
 def test_a_little_evidence_from_similar_learners_is_not_scaled_up() -> None:
     similar = [Outcome("faded-steps", 1.0, 1.0)] * 2
     arms = prior_from_similar(APPROACHES, similar, default=DEFAULT, strength=4.0)
-    assert arms["faded-steps"] == Arm(pytest.approx(3.0), pytest.approx(1.0))
+    assert same(arms["faded-steps"], 3.0, 1.0)
 
 
 def test_the_learners_own_results_update_the_prior() -> None:
@@ -72,8 +78,8 @@ def test_the_learners_own_results_update_the_prior() -> None:
     ]
     arms = posterior(prior, own)
     # 1 + 0.8 + 0.3 * 0.5 = 1.95 and 1 + 0.2 + 0.3 * 0.5 = 1.35
-    assert arms["socratic-contrast"] == Arm(pytest.approx(1.95), pytest.approx(1.35))
-    assert arms[DEFAULT] == Arm(pytest.approx(2.0), pytest.approx(2.0))
+    assert same(arms["socratic-contrast"], 1.95, 1.35)
+    assert same(arms[DEFAULT], 2.0, 2.0)
     assert arms["faded-steps"] == Arm(1.0, 1.0)
 
 
@@ -125,11 +131,17 @@ def test_choice_follows_the_chance_of_being_best() -> None:
     check = random.Random(11)
     best = Counter[str]()
     for _ in range(40000):
-        draws = {name: check.betavariate(arm.alpha, arm.beta) for name, arm in arms.items()}
+        draws = {
+            name: check.betavariate(arm.alpha, arm.beta) for name, arm in arms.items()
+        }
         best[max(draws, key=lambda name: draws[name])] += 1
     for name in arms:
         assert picks[name] / 4000 == pytest.approx(best[name] / 40000, abs=0.03)
-    assert picks["worked-example-first"] > picks["faded-steps"] > picks["socratic-contrast"]
+    assert (
+        picks["worked-example-first"]
+        > picks["faded-steps"]
+        > picks["socratic-contrast"]
+    )
 
 
 def test_a_choice_reports_its_propensity_and_alternatives() -> None:

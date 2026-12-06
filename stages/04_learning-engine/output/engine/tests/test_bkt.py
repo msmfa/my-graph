@@ -130,7 +130,9 @@ def test_a_concept_not_seen_before_starts_at_the_prior() -> None:
 def test_beliefs_stay_inside_their_bounds() -> None:
     beliefs = {"a": 0.5}
     for _ in range(40):
-        beliefs = update(beliefs, Observation("a", True, 1, taught=True), ALONE, SETTINGS)
+        beliefs = update(
+            beliefs, Observation("a", True, 1, taught=True), ALONE, SETTINGS
+        )
     assert beliefs["a"] == pytest.approx(0.99)
     for _ in range(40):
         beliefs = update(beliefs, Observation("a", False, 5), ALONE, SETTINGS)

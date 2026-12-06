@@ -7,8 +7,15 @@ import random
 
 import pytest
 
-from engine.bkt import BktSettings, ConceptGraph, Observation, predict_correct, update
-from engine.bkt import guess_chance, slip_chance
+from engine.bkt import (
+    BktSettings,
+    ConceptGraph,
+    Observation,
+    guess_chance,
+    predict_correct,
+    slip_chance,
+    update,
+)
 from engine.diagnostic import (
     Candidate,
     DiagnosticLimits,
@@ -39,9 +46,7 @@ def test_entropy_is_highest_when_nothing_is_known() -> None:
     assert entropy(0.5) == pytest.approx(1.0)
     assert entropy(0.0) == 0.0
     assert entropy(1.0) == 0.0
-    assert entropy(0.9) == pytest.approx(
-        -(0.9 * math.log2(0.9) + 0.1 * math.log2(0.1))
-    )
+    assert entropy(0.9) == pytest.approx(-(0.9 * math.log2(0.9) + 0.1 * math.log2(0.1)))
 
 
 def brute_force_gain(beliefs: dict[str, float], candidate: Candidate) -> float:
@@ -87,7 +92,9 @@ def test_a_question_already_asked_is_not_asked_again() -> None:
     beliefs = {name: 0.5 for name in SMALL.concepts}
     first = next_question(beliefs, QUESTIONS, set(), SMALL, SETTINGS, LIMITS)
     assert first is not None
-    second = next_question(beliefs, QUESTIONS, {first.question}, SMALL, SETTINGS, LIMITS)
+    second = next_question(
+        beliefs, QUESTIONS, {first.question}, SMALL, SETTINGS, LIMITS
+    )
     assert second is not None
     assert second.question != first.question
 
@@ -147,7 +154,9 @@ def test_placement_ends_within_fifteen_questions_and_finds_the_level(seed: int) 
     assert 1 <= len(asked) <= 15
 
     # Placement is useful: belief is higher on what the learner knows.
-    known = [beliefs.get(name, SETTINGS.prior) for name in graph.concepts if knows[name]]
+    known = [
+        beliefs.get(name, SETTINGS.prior) for name in graph.concepts if knows[name]
+    ]
     unknown = [
         beliefs.get(name, SETTINGS.prior) for name in graph.concepts if not knows[name]
     ]
