@@ -7,6 +7,7 @@ learner's graph must still pass all of stage 02's checks.
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -154,7 +155,9 @@ def test_profile_shows_the_learner_model_in_plain_terms(client: TestClient) -> N
 
     memory = {m["concept"]: m for m in body["memory"]}
     assert memory[concept("gradient-of-a-curve")]["stability_days"] == pytest.approx(60)
-    assert memory[concept("gradient-of-a-curve")]["next_review_at"].startswith("2026-12-19")
+    assert memory[concept("gradient-of-a-curve")]["next_review_at"].startswith(
+        "2026-12-19"
+    )
 
     assert body["corrections"][0]["kind"] == "knows_this"
     assert body["corrections"][0]["statement"] == "I already know this from GCSE."
@@ -238,7 +241,9 @@ def test_a_preference_changes_the_next_decision(
 
 def test_without_that_preference_both_approaches_get_tried(client: TestClient) -> None:
     learner_id = new_learner(client)
-    seen = {next_step(client, learner_id, session=f"s{n}")["approach"] for n in range(30)}
+    seen = {
+        next_step(client, learner_id, session=f"s{n}")["approach"] for n in range(30)
+    }
     assert seen == {WORKED, SOCRATIC}
 
 
@@ -285,7 +290,11 @@ def test_deleting_one_learner_leaves_the_others(client: TestClient) -> None:
 def diagnostic(client: TestClient, learner_id: str) -> Json:
     response = client.post(
         "/diagnostic/next",
-        json={"kind": "diagnostic_request", "learner_id": learner_id, "pack": PACK_SLUG},
+        json={
+            "kind": "diagnostic_request",
+            "learner_id": learner_id,
+            "pack": PACK_SLUG,
+        },
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -349,7 +358,11 @@ def test_diagnostic_for_an_unknown_pack(client: TestClient) -> None:
     learner_id = new_learner(client)
     response = client.post(
         "/diagnostic/next",
-        json={"kind": "diagnostic_request", "learner_id": learner_id, "pack": "no-such"},
+        json={
+            "kind": "diagnostic_request",
+            "learner_id": learner_id,
+            "pack": "no-such",
+        },
     )
     assert is_error(response, 404, "not_found")
 
@@ -358,7 +371,9 @@ def test_diagnostic_for_an_unknown_pack(client: TestClient) -> None:
 
 
 def test_map_shows_mastery_and_readiness(client: TestClient) -> None:
-    response = client.get(f"/learners/{FIXTURE_LEARNER}/map", params={"pack": PACK_SLUG})
+    response = client.get(
+        f"/learners/{FIXTURE_LEARNER}/map", params={"pack": PACK_SLUG}
+    )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["kind"] == "map"
@@ -372,9 +387,10 @@ def test_map_shows_mastery_and_readiness(client: TestClient) -> None:
     # Not mastered, and its one prerequisite is: ready to learn.
     ready = [row["concept"] for row in body["concepts"] if row["ready"]]
     assert ready and all(not rows[c]["mastered"] for c in ready)
-    assert {"concept": concept("power-rule"), "prerequisite": concept("first-principles")} in (
-        body["requires"]
-    )
+    assert {
+        "concept": concept("power-rule"),
+        "prerequisite": concept("first-principles"),
+    } in (body["requires"])
     assert len(body["requires"]) == 8
 
 
@@ -415,7 +431,9 @@ def test_next_step_is_a_decision_with_its_why(
     assert stored["approach"] == step["approach"]
 
 
-def test_next_step_carries_on_with_a_concept_until_it_is_secure(client: TestClient) -> None:
+def test_next_step_carries_on_with_a_concept_until_it_is_secure(
+    client: TestClient,
+) -> None:
     learner_id = new_learner(client)
     first = next_step(client, learner_id)
     client.post(
@@ -468,7 +486,11 @@ def test_next_step_sends_the_learner_to_reviews_when_several_are_due(
 def test_next_step_for_an_unknown_learner(client: TestClient) -> None:
     response = client.post(
         "/sessions/s1/next-step",
-        json={"kind": "next_step_request", "learner_id": "l_nobody000000", "pack": PACK_SLUG},
+        json={
+            "kind": "next_step_request",
+            "learner_id": "l_nobody000000",
+            "pack": PACK_SLUG,
+        },
     )
     assert is_error(response, 404, "not_found")
 
@@ -492,7 +514,9 @@ def test_an_attempt_updates_the_estimates(
     )
     memory = {m["concept"]: m for m in body["memory"]}
     # A first "good" answer: the reference initial stability.
-    assert memory[concept("gradient-of-a-curve")]["stability_days"] == pytest.approx(2.3065)
+    assert memory[concept("gradient-of-a-curve")]["stability_days"] == pytest.approx(
+        2.3065
+    )
     assert_valid(store, validator, learner_id)
 
 
@@ -503,8 +527,13 @@ def test_a_wrong_answer_lowers_prerequisites_too(client: TestClient) -> None:
     ).json()
     estimates = {e["concept"]: e["probability"] for e in body["estimates"]}
     assert estimates[concept("power-rule")] < 0.2
-    assert estimates[concept("power-rule")] < estimates[concept("first-principles")] < 0.2
-    assert estimates[concept("first-principles")] < estimates[concept("gradient-of-a-curve")]
+    assert (
+        estimates[concept("power-rule")] < estimates[concept("first-principles")] < 0.2
+    )
+    assert (
+        estimates[concept("first-principles")]
+        < estimates[concept("gradient-of-a-curve")]
+    )
 
 
 def test_a_known_wrong_answer_names_its_misconception(
@@ -563,7 +592,9 @@ def test_events_are_refused_when_they_do_not_fit(client: TestClient) -> None:
         "invalid",
     )
     assert is_error(
-        client.post("/events", json=attempt(learner_id, "gradient-recall", confidence=1.5)),
+        client.post(
+            "/events", json=attempt(learner_id, "gradient-recall", confidence=1.5)
+        ),
         422,
         "invalid",
     )
@@ -573,7 +604,9 @@ def test_events_are_refused_when_they_do_not_fit(client: TestClient) -> None:
         "not_found",
     )
     assert is_error(
-        client.post("/events", json={"kind": "hint", "attempt_id": f"{learner_id}.attempt.9"}),
+        client.post(
+            "/events", json={"kind": "hint", "attempt_id": f"{learner_id}.attempt.9"}
+        ),
         404,
         "not_found",
     )
@@ -582,7 +615,9 @@ def test_events_are_refused_when_they_do_not_fit(client: TestClient) -> None:
         client.post(
             "/events",
             json=attempt(
-                learner_id, "gradient-recall", decision_id=f"{FIXTURE_LEARNER}.decision.1"
+                learner_id,
+                "gradient-recall",
+                decision_id=f"{FIXTURE_LEARNER}.decision.1",
             ),
         ),
         422,
@@ -593,11 +628,25 @@ def test_events_are_refused_when_they_do_not_fit(client: TestClient) -> None:
 # ------------------------------------------- GET /learners/{id}/reviews/due
 
 
-def test_no_reviews_are_due_before_their_time(client: TestClient) -> None:
+def test_no_reviews_are_due_before_their_time(client: TestClient, clock: Clock) -> None:
+    # The fixture learner's earliest review falls due on 13 November 2026 at 16:06.
+    clock.now = datetime(2026, 11, 13, 16, 5, tzinfo=UTC)
     body = client.get(
         f"/learners/{FIXTURE_LEARNER}/reviews/due", params={"pack": PACK_SLUG}
     ).json()
-    assert body == {"kind": "review_queue", "learner_id": FIXTURE_LEARNER, "reviews": []}
+    assert body == {
+        "kind": "review_queue",
+        "learner_id": FIXTURE_LEARNER,
+        "reviews": [],
+    }
+
+    clock.forward(minutes=1)
+    body = client.get(
+        f"/learners/{FIXTURE_LEARNER}/reviews/due", params={"pack": PACK_SLUG}
+    ).json()
+    assert [review["due_since"] for review in body["reviews"]] == [
+        "2026-11-13T16:06:00Z"
+    ]
 
 
 def test_due_reviews_come_interleaved(client: TestClient, clock: Clock) -> None:
@@ -619,14 +668,20 @@ def test_due_reviews_come_interleaved(client: TestClient, clock: Clock) -> None:
         assert topics[0] != topics[1]
 
 
-def test_a_review_answer_moves_the_next_review_on(client: TestClient, clock: Clock) -> None:
+def test_a_review_answer_moves_the_next_review_on(
+    client: TestClient, clock: Clock
+) -> None:
     learner_id = new_learner(client)
     client.post("/events", json=attempt(learner_id, "gradient-recall"))
     clock.forward(days=4)
-    due = client.get(f"/learners/{learner_id}/reviews/due", params={"pack": PACK_SLUG}).json()
+    due = client.get(
+        f"/learners/{learner_id}/reviews/due", params={"pack": PACK_SLUG}
+    ).json()
     assert [r["concept"] for r in due["reviews"]] == [concept("gradient-of-a-curve")]
     client.post("/events", json=attempt(learner_id, "gradient-recall"))
-    due = client.get(f"/learners/{learner_id}/reviews/due", params={"pack": PACK_SLUG}).json()
+    due = client.get(
+        f"/learners/{learner_id}/reviews/due", params={"pack": PACK_SLUG}
+    ).json()
     assert due["reviews"] == []
 
 
@@ -655,7 +710,9 @@ def test_a_delayed_outcome_becomes_the_decisions_reward(
         "decision_id": decision_id,
         "reward": pytest.approx(0.75),
     }
-    assert client.get(f"/decisions/{decision_id}").json()["reward"] == pytest.approx(0.75)
+    assert client.get(f"/decisions/{decision_id}").json()["reward"] == pytest.approx(
+        0.75
+    )
     assert_valid(store, validator, learner_id)
 
     # A corrected outcome replaces the first one.
@@ -669,7 +726,9 @@ def test_a_delayed_outcome_becomes_the_decisions_reward(
             "hint_use": 1.0,
         },
     )
-    assert client.get(f"/decisions/{decision_id}").json()["reward"] == pytest.approx(-0.2)
+    assert client.get(f"/decisions/{decision_id}").json()["reward"] == pytest.approx(
+        -0.2
+    )
     assert_valid(store, validator, learner_id)
 
 
@@ -690,7 +749,9 @@ def test_a_reward_for_an_unknown_decision(client: TestClient) -> None:
 # ------------------------------------------------------ GET /decisions/{id}
 
 
-def test_a_decision_record_has_its_alternatives_and_explanation(client: TestClient) -> None:
+def test_a_decision_record_has_its_alternatives_and_explanation(
+    client: TestClient,
+) -> None:
     response = client.get(f"/decisions/{FIXTURE_LEARNER}.decision.1")
     assert response.status_code == 200, response.text
     assert response.json() == {

@@ -34,7 +34,9 @@ SOCRATIC = f"{BASE}approach/socratic-contrast"
 class Clock:
     """A clock the tests can move."""
 
-    now: datetime = field(default_factory=lambda: datetime(2026, 12, 1, 9, 0, tzinfo=UTC))
+    now: datetime = field(
+        default_factory=lambda: datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    )
 
     def __call__(self) -> datetime:
         return self.now

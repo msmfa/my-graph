@@ -1,0 +1,986 @@
+"""The engine: one method for each endpoint of the API.
+
+The engine is subject-agnostic. It reads a pack as a map of concepts,
+questions and misconceptions, and never looks inside a question. Every
+change to a learner follows the same path: read their graph, change it in
+memory, work their estimates out again, validate, write.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+import secrets
+import string
+import threading
+import time as monotonic_clock
+from collections import defaultdict
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
+from datetime import datetime
+
+from rdflib import Graph, URIRef
+from rdflib.namespace import RDF
+
+from engine import bandit, fsrs, model, schemas
+from engine.bandit import Arm, AttemptSummary, Outcome
+from engine.bkt import target_difficulty
+from engine.config import EngineSettings
+from engine.diagnostic import Candidate, next_question
+from engine.model import (
+    ApproachInfo,
+    DecisionRecord,
+    Estimate,
+    LearnerRecords,
+    MemoryRecord,
+    Pack,
+    Vocabulary,
+)
+from engine.store import GraphStore
+from engine.tracing import trace
+from engine.validation import InvalidGraph, Validator
+
+
+class NotFound(Exception):
+    """There is no such learner, pack, attempt or decision."""
+
+
+class Invalid(Exception):
+    """The request is well formed but does not fit the data."""
+
+
+RECORD_ID = re.compile(r"(l_[a-z0-9]{8,32})\.(decision|attempt)\.([0-9]+)")
+_ID_ALPHABET = string.ascii_lowercase + string.digits
+
+CORRECTION_KINDS = {
+    "KnowsThis": "knows_this",
+    "DoesNotKnowThis": "does_not_know_this",
+    "PreferenceChange": "preference",
+}
+# A preference the engine can act on is stored as one of these sentences.
+# The data model holds a preference as free text; until it has a field of
+# its own, the sentence is how the engine recognises it again.
+PREFERENCE_SENTENCES: dict[str, str] = {
+    "no_interest_analogies": "No analogies based on my interests.",
+    "prefers_direct_explanations": "I prefer things explained directly.",
+    "prefers_guiding_questions": "I prefer to be asked guiding questions.",
+}
+
+
+class Engine:
+    def __init__(
+        self,
+        *,
+        store: GraphStore,
+        validator: Validator,
+        settings: EngineSettings,
+        clock: Callable[[], datetime],
+        rng: random.Random,
+    ) -> None:
+        self._store = store
+        self._validator = validator
+        self._settings = settings
+        self._clock = clock
+        self._rng = rng
+        self._v = Vocabulary(settings.base)
+        self._packs: dict[str, tuple[Graph, Pack]] = {}
+        self._locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+        self._similar: dict[str, tuple[float, dict[str, dict[str, list[Outcome]]]]] = {}
+
+    # ------------------------------------------------------------ reading
+
+    def _pack_at(self, graph_name: str) -> tuple[Graph, Pack] | None:
+        """A published pack version. Versions never change, so they are kept."""
+        if graph_name not in self._packs:
+            graph = self._store.read(graph_name)
+            pack = model.read_pack(self._v, graph_name, graph)
+            if pack is None:
+                return None
+            self._packs[graph_name] = (graph, pack)
+        return self._packs[graph_name]
+
+    def _pack(self, slug: str) -> Pack:
+        catalog = self._store.read(self._v.catalog_graph)
+        live = (
+            model.live_graph(self._v, catalog, slug)
+            if re.fullmatch(model.NAME, slug)
+            else None
+        )
+        found = self._pack_at(live) if live is not None else None
+        if found is None:
+            raise NotFound(f"there is no published pack called {slug}")
+        return found[1]
+
+    def _read_for_checks(self, graph_name: str) -> Graph:
+        if graph_name.startswith(self._v.base + "graph/pack/"):
+            found = self._pack_at(graph_name)
+            return found[0] if found is not None else Graph()
+        return self._store.read(graph_name)
+
+    def _approaches(self) -> dict[str, ApproachInfo]:
+        found = model.read_approaches(
+            self._v, self._store.read(self._v.approaches_graph)
+        )
+        if not found:
+            raise Invalid("no teaching approaches have been published")
+        return found
+
+    def _load(self, learner_id: str) -> tuple[Graph, LearnerRecords]:
+        if not model.LEARNER_ID.fullmatch(learner_id):
+            raise NotFound("there is no such learner")
+        graph = self._store.read(self._v.learner_graph(learner_id))
+        records = model.read_learner(self._v, learner_id, graph)
+        if records is None:
+            raise NotFound("there is no such learner")
+        return graph, records
+
+    def _records(self, learner_id: str, graph: Graph) -> LearnerRecords:
+        records = model.read_learner(self._v, learner_id, graph)
+        assert records is not None
+        return records
+
+    @contextmanager
+    def _changing(self, learner_id: str) -> Generator[None]:
+        """One change at a time to any one learner (within this process)."""
+        with self._locks[learner_id]:
+            yield
+
+    def _save(
+        self, learner_id: str, graph: Graph, retrace: Iterable[Pack] = ()
+    ) -> None:
+        for pack in retrace:
+            traced = trace(self._records(learner_id, graph), pack, self._settings)
+            model.replace_state(
+                self._v,
+                graph,
+                learner_id,
+                pack,
+                traced.estimates.values(),
+                traced.memory.values(),
+            )
+        try:
+            self._validator.check(learner_id, graph, self._read_for_checks)
+        except InvalidGraph as refused:
+            checks = sorted({finding.split(":")[0] for finding in refused.findings})
+            raise Invalid(
+                "that would break the data model's rules (" + ", ".join(checks) + ")"
+            ) from refused
+        self._store.write(self._v.learner_graph(learner_id), graph)
+
+    def _label(self, concept: str) -> str:
+        slug = self._v.slug_of(concept, "concept")
+        if slug is not None:
+            try:
+                return self._pack(slug).labels.get(concept, concept.rsplit("/", 1)[-1])
+            except NotFound:
+                pass
+        return concept.rsplit("/", 1)[-1]
+
+    def _parse(self, record_id: str, kind: str) -> tuple[str, int]:
+        match = RECORD_ID.fullmatch(record_id)
+        if match is None or match.group(2) != kind:
+            raise NotFound(f"there is no such {kind}")
+        return match.group(1), int(match.group(3))
+
+    def _record_id(self, iri: str) -> str:
+        learner_id, kind, number = iri.removeprefix(self._v.base + "learner/").split(
+            "/"
+        )
+        return f"{learner_id}.{kind}.{number}"
+
+    # ----------------------------------------------------------- views
+
+    def _mastery_view(self, estimate: Estimate) -> schemas.MasteryView:
+        return schemas.MasteryView(
+            concept=estimate.concept,
+            label=self._label(estimate.concept),
+            probability=estimate.probability,
+            can_explain=estimate.can_explain,
+            can_apply=estimate.can_apply,
+            can_retain=estimate.can_retain,
+            estimated_at=estimate.estimated_at,
+        )
+
+    def _memory_view(self, record: MemoryRecord) -> schemas.MemoryView:
+        return schemas.MemoryView(
+            concept=record.concept,
+            label=self._label(record.concept),
+            stability_days=record.memory.stability,
+            difficulty=record.memory.difficulty,
+            last_reviewed_at=record.last_reviewed_at,
+            next_review_at=record.next_review_at,
+        )
+
+    def _profile(self, records: LearnerRecords) -> schemas.Profile:
+        decisions = sorted(
+            records.decisions, key=lambda d: (d.at, d.number), reverse=True
+        )
+        corrections = sorted(
+            records.corrections, key=lambda c: (c.at, c.number), reverse=True
+        )
+        return schemas.Profile(
+            learner_id=records.learner_id,
+            age_band=records.age_band,
+            interests=list(records.interests),
+            accommodations=[
+                schemas.AccommodationView(type=a.kind, set_by=a.set_by, set_at=a.set_at)
+                for a in records.accommodations
+            ],
+            mastery=[
+                self._mastery_view(e) for _, e in sorted(records.estimates.items())
+            ],
+            memory=[self._memory_view(m) for _, m in sorted(records.memory.items())],
+            corrections=[
+                schemas.CorrectionView(
+                    kind=CORRECTION_KINDS[c.kind],  # type: ignore[arg-type]
+                    concept=c.concept,
+                    statement=c.statement,
+                    corrected_at=c.at,
+                )
+                for c in corrections
+            ],
+            recent_whys=[
+                schemas.WhyView(
+                    decision_id=self._record_id(d.iri), why=d.why, decided_at=d.at
+                )
+                for d in decisions[: self._settings.recent_whys]
+            ],
+        )
+
+    # -------------------------------------------------------- learners
+
+    def create_learner(self, body: schemas.NewLearner) -> schemas.LearnerCreated:
+        while True:
+            learner_id = "l_" + "".join(secrets.choice(_ID_ALPHABET) for _ in range(12))
+            if len(self._store.read(self._v.learner_graph(learner_id))) == 0:
+                break
+        graph = model.new_learner_graph(
+            self._v,
+            learner_id,
+            body.age_band,
+            sorted(set(body.interests)),
+            [(a.type, a.set_by) for a in body.accommodations],
+            self._clock(),
+        )
+        with self._changing(learner_id):
+            self._save(learner_id, graph)
+        return schemas.LearnerCreated(learner_id=learner_id)
+
+    def profile(self, learner_id: str) -> schemas.Profile:
+        return self._profile(self._load(learner_id)[1])
+
+    def correct_profile(
+        self, learner_id: str, body: schemas.Correction
+    ) -> schemas.Profile:
+        with self._changing(learner_id):
+            graph, _ = self._load(learner_id)
+            retrace: list[Pack] = []
+            if isinstance(body, schemas.PreferenceChange):
+                sentence = PREFERENCE_SENTENCES.get(body.preference)
+                if sentence is None:
+                    if body.statement is None:
+                        raise Invalid(
+                            'a preference of kind "other" needs the learner\'s words'
+                        )
+                    statement = body.statement
+                elif body.statement is not None:
+                    statement = f"{sentence} In their words: {body.statement}"
+                else:
+                    statement = sentence
+                model.add_correction(
+                    self._v,
+                    graph,
+                    learner_id,
+                    kind="PreferenceChange",
+                    concept=None,
+                    pack_graph=None,
+                    statement=statement,
+                    at=self._clock(),
+                )
+            else:
+                try:
+                    pack = self._pack(body.pack)
+                except NotFound as missing:
+                    raise Invalid(str(missing)) from missing
+                if body.concept not in pack.labels:
+                    raise Invalid("that concept is not in the pack")
+                model.add_correction(
+                    self._v,
+                    graph,
+                    learner_id,
+                    kind="KnowsThis"
+                    if isinstance(body, schemas.KnowsThis)
+                    else "DoesNotKnowThis",
+                    concept=body.concept,
+                    pack_graph=pack.graph,
+                    statement=body.statement,
+                    at=self._clock(),
+                )
+                retrace.append(pack)
+            self._save(learner_id, graph, retrace)
+            return self._profile(self._records(learner_id, graph))
+
+    def delete_learner(self, learner_id: str) -> schemas.LearnerDeleted:
+        with self._changing(learner_id):
+            self._load(learner_id)
+            self._store.drop(self._v.learner_graph(learner_id))
+            for _, learners in self._similar.values():
+                learners.pop(learner_id, None)
+        self._locks.pop(learner_id, None)
+        return schemas.LearnerDeleted(learner_id=learner_id)
+
+    # ------------------------------------------------------ where a learner is
+
+    def _claims_to_know(self, records: LearnerRecords, concept: str) -> bool:
+        about = [c for c in records.corrections if c.concept == concept]
+        return (
+            bool(about)
+            and max(about, key=lambda c: (c.at, c.number)).kind == "KnowsThis"
+        )
+
+    def _secure(self, records: LearnerRecords, concept: str) -> bool:
+        estimate = records.estimates.get(concept)
+        return (
+            estimate is not None
+            and estimate.probability >= self._settings.build_on_threshold
+        )
+
+    def _finished(self, records: LearnerRecords, concept: str) -> bool:
+        estimate = records.estimates.get(concept)
+        if estimate is None:
+            return False
+        if self._claims_to_know(records, concept) and self._secure(records, concept):
+            return True
+        return estimate.can_apply and estimate.can_explain
+
+    def _open(self, records: LearnerRecords, pack: Pack) -> list[str]:
+        """Concepts not finished whose prerequisites are all secure."""
+        return [
+            concept
+            for concept in pack.concepts.concepts
+            if not self._finished(records, concept)
+            and all(self._secure(records, p) for p in pack.concepts.requires[concept])
+        ]
+
+    def _belief(self, records: LearnerRecords, concept: str) -> float:
+        estimate = records.estimates.get(concept)
+        return self._settings.bkt.prior if estimate is None else estimate.probability
+
+    # ----------------------------------------------------------- diagnostic
+
+    def diagnostic_next(
+        self, body: schemas.DiagnosticRequest
+    ) -> schemas.DiagnosticAnswer:
+        _, records = self._load(body.learner_id)
+        pack = self._pack(body.pack)
+        beliefs = {
+            concept: estimate.probability
+            for concept, estimate in records.estimates.items()
+            if concept in pack.labels
+        }
+        candidates = [
+            Candidate(question, info.concepts[0], info.difficulty)
+            for question, info in pack.questions.items()
+            if len(info.concepts) == 1
+        ]
+        asked = {
+            a.question
+            for a in records.attempts
+            if a.decision is None and a.question in pack.questions
+        }
+        chosen = next_question(
+            beliefs,
+            candidates,
+            asked,
+            pack.concepts,
+            self._settings.bkt,
+            self._settings.diagnostic,
+        )
+        if chosen is None:
+            return schemas.DiagnosticDone(
+                questions_asked=len(asked),
+                placement=[
+                    schemas.Placed(
+                        concept=concept,
+                        label=pack.labels[concept],
+                        probability=self._belief(records, concept),
+                    )
+                    for concept in pack.concepts.concepts
+                ],
+                ready=self._open(records, pack),
+            )
+        return schemas.DiagnosticQuestion(
+            question=chosen.question,
+            concept=chosen.concept,
+            asked_so_far=len(asked),
+            why=(
+                f"Asking about {pack.labels[chosen.concept]}, because your answer "
+                "tells us the most about where to start you."
+            ),
+        )
+
+    # ------------------------------------------------------------------ map
+
+    def learner_map(self, learner_id: str, pack_slug: str) -> schemas.LearnerMap:
+        self._load(learner_id)
+        pack = self._pack(pack_slug)
+        rows = self._store.select(
+            self._validator.view_queries["learner-map"],
+            [pack.graph, self._v.learner_graph(learner_id)],
+        )
+        learner = str(self._v.learner(learner_id))
+        concepts: list[schemas.MapConcept] = []
+        for row in rows:
+            if str(row.get("learner")) != learner:
+                continue
+            mastery = row.get("mastery")
+            review = row.get("nextReviewAt")
+            concepts.append(
+                schemas.MapConcept(
+                    concept=str(row["concept"]),
+                    label=str(row["label"]),
+                    mastery=None if mastery is None else float(str(mastery)),
+                    mastered=str(row["mastered"]).lower() == "true",
+                    ready=str(row["ready"]).lower() == "true",
+                    next_review_at=None
+                    if review is None
+                    else datetime.fromisoformat(str(review)),
+                )
+            )
+        return schemas.LearnerMap(
+            learner_id=learner_id,
+            pack=pack.slug,
+            version=pack.version,
+            concepts=concepts,
+            requires=[
+                schemas.MapLink(concept=concept, prerequisite=prerequisite)
+                for concept in pack.concepts.concepts
+                for prerequisite in sorted(pack.concepts.requires[concept])
+            ],
+        )
+
+    # ------------------------------------------------------------ next step
+
+    def _due(self, records: LearnerRecords, pack: Pack) -> list[MemoryRecord]:
+        now = self._clock()
+        due = [
+            record
+            for concept, record in records.memory.items()
+            if concept in pack.labels and record.next_review_at <= now
+        ]
+        return sorted(due, key=lambda record: (record.next_review_at, record.concept))
+
+    def _taught_at(self, records: LearnerRecords, pack: Pack) -> dict[str, datetime]:
+        """When each concept was last answered on while being taught."""
+        latest: dict[str, datetime] = {}
+        for attempt in records.attempts:
+            info = pack.questions.get(attempt.question)
+            if info is None or attempt.decision is None:
+                continue
+            for concept in info.concepts:
+                latest[concept] = max(attempt.at, latest.get(concept, attempt.at))
+        return latest
+
+    def _preferences(self, records: LearnerRecords) -> set[str]:
+        """The preferences in force. Of the two about style, the later one wins."""
+        held: set[str] = set()
+        for correction in sorted(records.corrections, key=lambda c: (c.at, c.number)):
+            if correction.kind != "PreferenceChange":
+                continue
+            for name, sentence in PREFERENCE_SENTENCES.items():
+                if correction.statement.startswith(sentence):
+                    if name.startswith("prefers_"):
+                        held -= {
+                            "prefers_direct_explanations",
+                            "prefers_guiding_questions",
+                        }
+                    held.add(name)
+        return held
+
+    def _allowed(
+        self, records: LearnerRecords, approaches: dict[str, ApproachInfo]
+    ) -> tuple[list[str], list[str]]:
+        """The approaches that fit this learner, and why any were left out."""
+        preferences = self._preferences(records)
+        shorter = any(a.kind == "ShorterSessions" for a in records.accommodations)
+        allowed: list[str] = []
+        notes: set[str] = set()
+        for iri, info in sorted(approaches.items()):
+            if "no_interest_analogies" in preferences and info.uses_interest_analogies:
+                notes.add(
+                    "Approaches that use analogies from your interests are left out"
+                )
+            elif (
+                "prefers_direct_explanations" in preferences
+                and info.dialogue_style == "Socratic"
+            ):
+                notes.add("Approaches built on guiding questions are left out")
+            elif (
+                "prefers_guiding_questions" in preferences
+                and info.dialogue_style == "Direct"
+            ):
+                notes.add("Approaches that explain everything outright are left out")
+            elif shorter and info.session_length == "LongSession":
+                notes.add("Approaches that need long sessions are left out")
+            else:
+                allowed.append(iri)
+        if not allowed:
+            return sorted(approaches), []
+        return allowed, sorted(notes)
+
+    def _outcomes(self, records: LearnerRecords) -> dict[str, list[Outcome]]:
+        """What each of the learner's decisions counts for, by context."""
+        answers: defaultdict[str, list[AttemptSummary]] = defaultdict(list)
+        for attempt in records.attempts:
+            if attempt.decision is not None:
+                answers[attempt.decision].append(
+                    AttemptSummary(
+                        attempt.success, attempt.hints, attempt.explanation_score
+                    )
+                )
+        seen: set[str] = set()
+        found: dict[str, list[Outcome]] = {"first": [], "retry": []}
+        for decision in sorted(records.decisions, key=lambda d: d.number):
+            context = "retry" if decision.concept in seen else "first"
+            seen.add(decision.concept)
+            outcome = bandit.outcome_of(
+                decision.approach,
+                decision.reward,
+                answers[decision.iri],
+                self._settings.weights,
+            )
+            if outcome is not None:
+                found[context].append(outcome)
+        return found
+
+    def _similar_outcomes(self, records: LearnerRecords, context: str) -> list[Outcome]:
+        """Results of other learners in the same age band, in the same context."""
+        now = monotonic_clock.monotonic()
+        cached = self._similar.get(records.age_band)
+        if cached is None or cached[0] <= now:
+            learners: dict[str, dict[str, list[Outcome]]] = {}
+            for name in self._store.graphs(self._v.learner_graphs):
+                other_id = name.removeprefix(self._v.learner_graphs)
+                other = model.read_learner(self._v, other_id, self._store.read(name))
+                if other is not None and other.age_band == records.age_band:
+                    learners[other_id] = self._outcomes(other)
+            cached = (now + self._settings.similar_learners_cache_seconds, learners)
+            self._similar[records.age_band] = cached
+        return [
+            outcome
+            for other_id, by_context in cached[1].items()
+            if other_id != records.learner_id
+            for outcome in by_context[context]
+        ]
+
+    def approach_beliefs(
+        self, learner_id: str, context: str = "first"
+    ) -> dict[str, Arm]:
+        """What the chooser currently believes about each approach for this learner."""
+        _, records = self._load(learner_id)
+        return self._arms(records, self._approaches(), context)[0]
+
+    def _arms(
+        self, records: LearnerRecords, approaches: dict[str, ApproachInfo], context: str
+    ) -> tuple[dict[str, Arm], list[str], bool]:
+        allowed, notes = self._allowed(records, approaches)
+        similar = [
+            o for o in self._similar_outcomes(records, context) if o.approach in allowed
+        ]
+        default = self._v.base + "approach/" + self._settings.default_approach
+        prior = bandit.prior_from_similar(
+            allowed,
+            similar,
+            default=default if default in allowed else allowed[0],
+            strength=self._settings.prior_strength,
+        )
+        return (
+            bandit.posterior(prior, self._outcomes(records)[context]),
+            notes,
+            bool(similar),
+        )
+
+    def next_step(
+        self, session_id: str, body: schemas.NextStepRequest
+    ) -> schemas.NextStep:
+        learner_id = body.learner_id
+        with self._changing(learner_id):
+            graph, records = self._load(learner_id)
+            pack = self._pack(body.pack)
+            approaches = self._approaches()
+
+            due = self._due(records, pack)
+            if len(due) >= self._settings.reviews_first_at:
+                return schemas.ReviewsFirst(
+                    due=len(due),
+                    why=(
+                        f"{len(due)} topics are due for review, and going over them "
+                        "before they fade comes first."
+                    ),
+                )
+
+            candidates = self._open(records, pack) or [
+                c for c in pack.concepts.concepts if not self._secure(records, c)
+            ]
+            if not candidates:
+                return schemas.PackComplete(
+                    why="You have finished every topic in this pack. Reviews will keep them fresh."
+                )
+            taught = self._taught_at(records, pack)
+            in_progress = [c for c in candidates if c in taught]
+            if in_progress:
+                concept = max(in_progress, key=lambda c: (taught[c], c))
+                reason = "carry_on"
+            else:
+                concept = min(
+                    candidates, key=lambda c: (len(pack.concepts.requires[c]), c)
+                )
+                went_past = any(d in taught for d in pack.concepts.dependents[concept])
+                reason = "back" if went_past else "new"
+
+            estimate = records.estimates.get(concept)
+            if estimate is not None and estimate.can_apply and not estimate.can_explain:
+                activity: schemas.Activity = "explain"
+            elif concept not in taught and not self._secure(records, concept):
+                activity = "learn"
+            else:
+                activity = "practise"
+
+            target = target_difficulty(
+                self._belief(records, concept), self._settings.bkt
+            )
+            question = self._question_for(
+                records, pack, concept, activity == "explain", target
+            )
+
+            context = (
+                "retry"
+                if any(d.concept == concept for d in records.decisions)
+                else "first"
+            )
+            arms, notes, informed = self._arms(records, approaches, context)
+            choice = bandit.choose(arms, self._rng)
+            why = self._why(
+                pack,
+                concept,
+                reason,
+                activity,
+                approaches,
+                arms,
+                choice,
+                notes,
+                informed,
+            )
+            now = self._clock()
+            node = model.add_decision(
+                self._v,
+                graph,
+                learner_id,
+                pack_graph=pack.graph,
+                concept=concept,
+                approach=choice.approach,
+                alternatives=choice.alternatives,
+                propensity=choice.propensity,
+                why=why,
+                at=now,
+            )
+            self._save(learner_id, graph)
+            return schemas.Decision(
+                decision_id=self._record_id(str(node)),
+                session_id=session_id,
+                concept=concept,
+                activity=activity,
+                approach=choice.approach,
+                alternatives=list(choice.alternatives),
+                propensity=round(choice.propensity, 3),
+                question=question,
+                target_difficulty=target,
+                why=why,
+                decided_at=now,
+            )
+
+    def _question_for(
+        self,
+        records: LearnerRecords,
+        pack: Pack,
+        concept: str,
+        explain: bool,
+        target: int,
+    ) -> str | None:
+        """The question nearest the target difficulty, new ones first."""
+        on_concept = pack.questions_on(concept)
+        pool = [
+            q for q in on_concept if (pack.questions[q].kind == "Explain") == explain
+        ]
+        pool = pool or on_concept
+        done = {a.question for a in records.attempts if a.success and a.hints == 0}
+        if not pool:
+            return None
+        return min(
+            pool,
+            key=lambda q: (q in done, abs(pack.questions[q].difficulty - target), q),
+        )
+
+    def _why(
+        self,
+        pack: Pack,
+        concept: str,
+        reason: str,
+        activity: str,
+        approaches: dict[str, ApproachInfo],
+        arms: dict[str, Arm],
+        choice: bandit.Choice,
+        notes: list[str],
+        informed: bool,
+    ) -> str:
+        """The plain-English reason stored with the decision."""
+        label = pack.labels[concept]
+        if reason == "carry_on":
+            first = f"Carrying on with {label}, because you have started it and it is not secure yet."
+        elif reason == "back":
+            first = (
+                f"Going back to {label}, because recent answers suggest it is not secure "
+                "and later topics build on it."
+            )
+        elif pack.concepts.requires[concept]:
+            first = (
+                f"Next is {label}, because you are secure on everything it builds on."
+            )
+        else:
+            first = f"Starting with {label}, because nothing else in this subject comes before it."
+
+        second = {
+            "learn": "It is new to you, so we begin by teaching it.",
+            "practise": "Practice is pitched so that you get about three in four right.",
+            "explain": "You can do it; the next step is to explain why it works.",
+        }[activity]
+
+        name = approaches[choice.approach].label
+        if len(arms) == 1:
+            because = "it is the one approach that fits your preferences"
+        elif choice.exploring:
+            because = "we are finding out whether it suits you better than what has worked so far"
+        elif arms[choice.approach].evidence >= 1 and not informed:
+            because = "it has worked best for you so far"
+        elif (
+            informed
+            and arms[choice.approach].evidence < self._settings.prior_strength + 1
+        ):
+            because = "it has worked well for learners like you"
+        elif arms[choice.approach].evidence >= 1:
+            because = "it has worked best for you so far"
+        else:
+            because = (
+                "we do not yet know what suits you and this is our usual starting point"
+            )
+        third = f'The approach is "{name}", because {because}.'
+        fourth = "".join(f" {note}, as you asked." for note in notes)
+        return f"{first} {second} {third}{fourth}"
+
+    # --------------------------------------------------------------- events
+
+    def record_event(self, body: schemas.Event) -> schemas.EstimatesUpdated:
+        if isinstance(body, schemas.AttemptEvent):
+            return self._record_attempt(body)
+        learner_id, number = self._parse(body.attempt_id, "attempt")
+        lp = self._v.lp
+        with self._changing(learner_id):
+            graph, records = self._load(learner_id)
+            node = URIRef(f"{self._v.learner(learner_id)}/attempt/{number}")
+            if (node, RDF.type, lp.Attempt) not in graph:
+                raise NotFound("there is no such attempt")
+            if isinstance(body, schemas.HintEvent):
+                hints = int(str(graph.value(node, lp.hintsUsed) or 0))
+                graph.set((node, lp.hintsUsed, model.Literal(hints + 1)))
+            elif isinstance(body, schemas.SelfExplanationGrade):
+                graph.set((node, lp.explanationScore, model.decimal(body.score)))
+            else:
+                graph.set((node, lp.confidence, model.decimal(body.confidence)))
+            question = str(graph.value(node, lp.about))
+            pack = self._pack_of(question)
+            return self._saved_estimates(
+                learner_id, graph, records, pack, node, question
+            )
+
+    def _pack_of(self, question: str) -> Pack:
+        slug = self._v.slug_of(question, "question")
+        try:
+            pack = self._pack(slug) if slug is not None else None
+        except NotFound:
+            pack = None
+        if pack is None or question not in pack.questions:
+            raise Invalid("that question is not in a published pack")
+        return pack
+
+    def _record_attempt(self, body: schemas.AttemptEvent) -> schemas.EstimatesUpdated:
+        learner_id = body.learner_id
+        with self._changing(learner_id):
+            graph, records = self._load(learner_id)
+            pack = self._pack_of(body.question)
+            info = pack.questions[body.question]
+
+            decision: str | None = None
+            if body.decision_id is not None:
+                match = RECORD_ID.fullmatch(body.decision_id)
+                mine = {self._record_id(d.iri): d.iri for d in records.decisions}
+                if match is None or body.decision_id not in mine:
+                    raise Invalid("that decision is not one of this learner's")
+                decision = mine[body.decision_id]
+
+            at = body.at or self._clock()
+            if at.tzinfo is None:
+                raise Invalid("a time must carry its time zone")
+
+            error_type, misconception = body.error_type, body.misconception
+            if body.success:
+                if error_type is not None or misconception is not None:
+                    raise Invalid(
+                        "a right answer has no error type and no misconception"
+                    )
+            elif misconception is not None:
+                if misconception not in pack.misconceptions or error_type not in (
+                    None,
+                    "ConceptualError",
+                ):
+                    raise Invalid("that misconception does not fit this answer")
+                error_type = "ConceptualError"
+            elif error_type == "ConceptualError":
+                raise Invalid("a conceptual error must name its misconception")
+            elif error_type is None:
+                # A wrong answer the pack already knows reveals its misconception.
+                misconception = info.wrong_answers.get(body.response.strip())
+                error_type = "ConceptualError" if misconception else "Unclassified"
+
+            node = model.add_attempt(
+                self._v,
+                graph,
+                learner_id,
+                pack_graph=pack.graph,
+                question=body.question,
+                decision=decision,
+                at=at,
+                response=body.response,
+                success=body.success,
+                duration_seconds=body.duration_seconds,
+                hints=body.hints_used,
+                confidence=body.confidence,
+                explanation_score=body.explanation_score,
+                error_type=error_type,
+                misconception=misconception,
+            )
+            return self._saved_estimates(
+                learner_id, graph, records, pack, node, body.question
+            )
+
+    def _saved_estimates(
+        self,
+        learner_id: str,
+        graph: Graph,
+        before: LearnerRecords,
+        pack: Pack,
+        attempt: URIRef,
+        question: str,
+    ) -> schemas.EstimatesUpdated:
+        """Save, and report the estimates and memories the event touched."""
+        self._save(learner_id, graph, [pack])
+        after = self._records(learner_id, graph)
+        asked_about = set(pack.questions[question].concepts)
+        estimates = [
+            estimate
+            for concept, estimate in sorted(after.estimates.items())
+            if concept in asked_about or before.estimates.get(concept) != estimate
+        ]
+        memory = [
+            record
+            for concept, record in sorted(after.memory.items())
+            if concept in asked_about or before.memory.get(concept) != record
+        ]
+        return schemas.EstimatesUpdated(
+            attempt_id=self._record_id(str(attempt)),
+            estimates=[self._mastery_view(e) for e in estimates],
+            memory=[self._memory_view(m) for m in memory],
+        )
+
+    # -------------------------------------------------------------- reviews
+
+    def reviews_due(self, learner_id: str, pack_slug: str) -> schemas.ReviewQueue:
+        _, records = self._load(learner_id)
+        pack = self._pack(pack_slug)
+        due = self._due(records, pack)
+        speed = trace(records, pack, self._settings).speed if due else 1.0
+        now = self._clock()
+
+        # Interleave: take the most overdue of each topic in turn.
+        by_topic: defaultdict[str, list[MemoryRecord]] = defaultdict(list)
+        for record in due:
+            by_topic[pack.topics.get(record.concept, "")].append(record)
+        queue: list[MemoryRecord] = []
+        while any(by_topic.values()):
+            waiting = [
+                topic for topic, records_left in by_topic.items() if records_left
+            ]
+            for topic in sorted(waiting, key=lambda t: by_topic[t][0].next_review_at):
+                queue.append(by_topic[topic].pop(0))
+
+        reviews: list[schemas.DueReview] = []
+        for record in queue:
+            since = record.last_reviewed_at or record.next_review_at
+            elapsed = max(0.0, (now - since).total_seconds() / 86400)
+            target = target_difficulty(
+                self._belief(records, record.concept), self._settings.bkt
+            )
+            reviews.append(
+                schemas.DueReview(
+                    concept=record.concept,
+                    label=pack.labels[record.concept],
+                    topic=pack.topics.get(record.concept, ""),
+                    question=self._question_for(
+                        records, pack, record.concept, False, target
+                    ),
+                    due_since=record.next_review_at,
+                    retrievability=round(
+                        fsrs.retrievability(elapsed, record.memory.stability * speed), 4
+                    ),
+                )
+            )
+        return schemas.ReviewQueue(learner_id=learner_id, reviews=reviews)
+
+    # ------------------------------------------------- rewards and decisions
+
+    def _decision(self, decision_id: str) -> tuple[str, Graph, DecisionRecord]:
+        learner_id, number = self._parse(decision_id, "decision")
+        graph, records = self._load(learner_id)
+        for decision in records.decisions:
+            if decision.number == number:
+                return learner_id, graph, decision
+        raise NotFound("there is no such decision")
+
+    def record_reward(self, body: schemas.DelayedOutcome) -> schemas.RewardRecorded:
+        learner_id, _ = self._parse(body.decision_id, "decision")
+        with self._changing(learner_id):
+            _, graph, decision = self._decision(body.decision_id)
+            value = bandit.reward(
+                body.delayed_recall,
+                body.transfer_success,
+                body.hint_use,
+                self._settings.weights,
+            )
+            graph.set((URIRef(decision.iri), self._v.lp.reward, model.decimal(value)))
+            self._save(learner_id, graph)
+        return schemas.RewardRecorded(
+            decision_id=body.decision_id, reward=round(value, 4)
+        )
+
+    def decision(self, decision_id: str) -> schemas.DecisionRecordView:
+        learner_id, _, decision = self._decision(decision_id)
+        return schemas.DecisionRecordView(
+            decision_id=decision_id,
+            learner_id=learner_id,
+            concept=decision.concept,
+            approach=decision.approach,
+            alternatives=list(decision.alternatives),
+            propensity=decision.propensity,
+            why=decision.why,
+            reward=decision.reward,
+            decided_at=decision.at,
+        )
