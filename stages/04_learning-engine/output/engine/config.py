@@ -35,5 +35,8 @@ class EngineSettings:
     """The usual starting approach, by the last part of its address."""
     prior_strength: float = 4.0
     """How many results the experience of similar learners counts for, at most."""
+    least_similar_learners: int = 5
+    """Similar learners' results are used only when at least this many have some,
+    so that no one learner's results can be read off another's starting point."""
     recent_whys: int = 5
     similar_learners_cache_seconds: float = 60.0

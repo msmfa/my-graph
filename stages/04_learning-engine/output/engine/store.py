@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Any, Protocol, cast
 
 import httpx
 from rdflib import BNode, Graph, Literal, URIRef
@@ -18,6 +18,8 @@ from rdflib.query import ResultRow
 from rdflib.term import Node
 
 Row = dict[str, Node]
+NTRIPLES = "application/n-triples"
+RESULTS = "application/sparql-results+json"
 
 
 class StoreError(RuntimeError):
@@ -101,73 +103,97 @@ class GraphDBStore:
 
     @classmethod
     def from_environment(cls) -> GraphDBStore:
+        address = os.environ.get("GRAPHDB_URL")
+        if not address:
+            raise StoreError("GRAPHDB_URL is not set")
         user = os.environ.get("GRAPHDB_USER")
         password = os.environ.get("GRAPHDB_PASSWORD")
         client = httpx.Client(
-            base_url=os.environ["GRAPHDB_URL"],
+            base_url=address,
             auth=(user, password) if user and password else None,
             timeout=30.0,
         )
         return cls(client, os.environ.get("GRAPHDB_REPOSITORY", "learning-platform"))
 
-    def _checked(self, response: httpx.Response) -> httpx.Response:
+    def _send(self, method: str, path: str, **details: Any) -> httpx.Response:
+        """One request. Whatever goes wrong, the caller sees a StoreError."""
+        try:
+            response = self._client.request(method, self._repository + path, **details)
+        except httpx.HTTPError as failed:
+            # The reason is kept out of the message: it can hold the store's address.
+            raise StoreError(
+                f"the graph store could not be reached ({type(failed).__name__})"
+            ) from failed
         if response.status_code >= 400:
-            raise StoreError(f"graph store answered {response.status_code}")
+            raise StoreError(f"the graph store answered {response.status_code}")
         return response
 
+    def _bindings(self, response: httpx.Response) -> list[dict[str, dict[str, str]]]:
+        try:
+            found = response.json()["results"]["bindings"]
+        except (ValueError, KeyError, TypeError) as unreadable:
+            raise StoreError(
+                "the graph store's answer was not query results"
+            ) from unreadable
+        if not isinstance(found, list):
+            raise StoreError("the graph store's answer was not query results")
+        return cast("list[dict[str, dict[str, str]]]", found)
+
     def read(self, graph: str) -> Graph:
-        response = self._checked(
-            self._client.get(
-                f"{self._repository}/rdf-graphs/service",
-                params={"graph": graph},
-                headers={"Accept": "application/n-triples"},
-            )
+        response = self._send(
+            "GET",
+            "/rdf-graphs/service",
+            params={"graph": graph},
+            headers={"Accept": NTRIPLES},
         )
-        return Graph().parse(data=response.text, format="nt")
+        if not response.headers.get("content-type", "").startswith(NTRIPLES):
+            raise StoreError("the graph store's answer was not a graph")
+        try:
+            return Graph().parse(data=response.text, format="nt")
+        except Exception as unreadable:
+            raise StoreError("the graph store's answer was not a graph") from unreadable
 
     def write(self, graph: str, data: Graph) -> None:
-        self._checked(
-            self._client.put(
-                f"{self._repository}/rdf-graphs/service",
-                params={"graph": graph},
-                content=data.serialize(format="nt").encode(),
-                headers={"Content-Type": "application/n-triples"},
-            )
+        self._send(
+            "PUT",
+            "/rdf-graphs/service",
+            params={"graph": graph},
+            content=data.serialize(format="nt").encode(),
+            headers={"Content-Type": NTRIPLES},
         )
 
     def drop(self, graph: str) -> None:
-        self._checked(
-            self._client.delete(
-                f"{self._repository}/rdf-graphs/service", params={"graph": graph}
-            )
-        )
+        self._send("DELETE", "/rdf-graphs/service", params={"graph": graph})
 
     def graphs(self, prefix: str) -> list[str]:
-        response = self._checked(
-            self._client.get(
-                f"{self._repository}/contexts",
-                headers={"Accept": "application/sparql-results+json"},
-            )
-        )
-        names = [
-            binding["contextID"]["value"]
-            for binding in response.json()["results"]["bindings"]
-        ]
+        response = self._send("GET", "/contexts", headers={"Accept": RESULTS})
+        try:
+            names = [
+                binding["contextID"]["value"] for binding in self._bindings(response)
+            ]
+        except (KeyError, TypeError) as unreadable:
+            raise StoreError(
+                "the graph store's answer was not a list of graphs"
+            ) from unreadable
         return sorted(name for name in names if name.startswith(prefix))
 
     def select(self, query: str, graphs: Sequence[str]) -> list[Row]:
         _must_name_graphs(graphs)
-        response = self._checked(
-            self._client.post(
-                self._repository,
-                data={"query": query, "default-graph-uri": list(graphs)},
-                headers={"Accept": "application/sparql-results+json"},
-            )
+        response = self._send(
+            "POST",
+            "",
+            data={"query": query, "default-graph-uri": list(graphs)},
+            headers={"Accept": RESULTS},
         )
-        rows: list[Row] = []
-        for binding in response.json()["results"]["bindings"]:
-            rows.append({name: _term(value) for name, value in binding.items()})
-        return rows
+        try:
+            return [
+                {name: _term(value) for name, value in binding.items()}
+                for binding in self._bindings(response)
+            ]
+        except (KeyError, TypeError, AttributeError) as unreadable:
+            raise StoreError(
+                "the graph store's answer was not query results"
+            ) from unreadable
 
 
 def _term(value: dict[str, str]) -> Node:

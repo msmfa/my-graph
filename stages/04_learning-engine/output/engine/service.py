@@ -166,6 +166,7 @@ class Engine:
                 "that would break the data model's rules (" + ", ".join(checks) + ")"
             ) from refused
         self._store.write(self._v.learner_graph(learner_id), graph)
+        self._remember(self._records(learner_id, graph))
 
     def _label(self, concept: str) -> str:
         slug = self._v.slug_of(concept, "concept")
@@ -324,8 +325,7 @@ class Engine:
         with self._changing(learner_id):
             self._load(learner_id)
             self._store.drop(self._v.learner_graph(learner_id))
-            for _, learners in self._similar.values():
-                learners.pop(learner_id, None)
+            self._forget(learner_id)
         self._locks.pop(learner_id, None)
         return schemas.LearnerDeleted(learner_id=learner_id)
 
@@ -554,7 +554,11 @@ class Engine:
         return found
 
     def _similar_outcomes(self, records: LearnerRecords, context: str) -> list[Outcome]:
-        """Results of other learners in the same age band, in the same context."""
+        """Results of other learners in the same age band, in the same context.
+
+        Used only when enough other learners have results, so that no one
+        learner's results can be read off another learner's starting point.
+        """
         now = monotonic_clock.monotonic()
         cached = self._similar.get(records.age_band)
         if cached is None or cached[0] <= now:
@@ -566,12 +570,25 @@ class Engine:
                     learners[other_id] = self._outcomes(other)
             cached = (now + self._settings.similar_learners_cache_seconds, learners)
             self._similar[records.age_band] = cached
-        return [
-            outcome
+        others = [
+            by_context[context]
             for other_id, by_context in cached[1].items()
-            if other_id != records.learner_id
-            for outcome in by_context[context]
+            if other_id != records.learner_id and by_context[context]
         ]
+        if len(others) < self._settings.least_similar_learners:
+            return []
+        return [outcome for outcomes in others for outcome in outcomes]
+
+    def _forget(self, learner_id: str) -> None:
+        for _, learners in self._similar.values():
+            learners.pop(learner_id, None)
+
+    def _remember(self, records: LearnerRecords) -> None:
+        """Keep what is held about similar learners in step with a change just saved."""
+        self._forget(records.learner_id)
+        cached = self._similar.get(records.age_band)
+        if cached is not None:
+            cached[1][records.learner_id] = self._outcomes(records)
 
     def approach_beliefs(
         self, learner_id: str, context: str = "first"

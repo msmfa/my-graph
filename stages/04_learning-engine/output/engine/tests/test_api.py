@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from rdflib import Graph, Namespace, URIRef
 from rdflib.namespace import RDF
 
-from engine.store import InMemoryStore
+from engine.store import GraphStore
 from engine.tests.conftest import (
     BASE,
     FIXTURE_LEARNER,
@@ -47,11 +47,11 @@ def question(name: str) -> str:
     return f"{PACK}question/{name}"
 
 
-def learner_graph(store: InMemoryStore, learner_id: str) -> Graph:
+def learner_graph(store: GraphStore, learner_id: str) -> Graph:
     return store.read(f"{BASE}graph/learner/{learner_id}")
 
 
-def assert_valid(store: InMemoryStore, validator: Validator, learner_id: str) -> None:
+def assert_valid(store: GraphStore, validator: Validator, learner_id: str) -> None:
     """The stored graph passes stage 02's shapes and every learner check."""
     assert validator.learner_findings(learner_id, store) == []
 
@@ -98,7 +98,7 @@ def is_error(response: Any, status: int, code: str) -> bool:
 
 
 def test_create_learner(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     response = client.post("/learners", json=NEW_LEARNER)
     assert response.status_code == 201
@@ -177,7 +177,7 @@ def test_profile_of_an_unknown_learner(client: TestClient) -> None:
 
 
 def test_i_know_this_becomes_evidence(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     learner_id = new_learner(client)
     response = client.patch(
@@ -220,7 +220,7 @@ def test_i_do_not_know_this_lowers_the_estimate(client: TestClient) -> None:
 
 
 def test_a_preference_changes_the_next_decision(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     """The Socratic approach uses interest-based analogies; this learner wants none."""
     learner_id = new_learner(client)
@@ -260,7 +260,7 @@ def test_a_correction_must_name_a_concept_of_the_pack(client: TestClient) -> Non
 
 
 def test_deleting_a_learner_leaves_nothing_of_theirs(
-    client: TestClient, store: InMemoryStore
+    client: TestClient, store: GraphStore
 ) -> None:
     learner_id = new_learner(client)
     client.post("/events", json=attempt(learner_id, "gradient-recall"))
@@ -301,7 +301,7 @@ def diagnostic(client: TestClient, learner_id: str) -> Json:
 
 
 def test_diagnostic_asks_a_question_from_the_pack(
-    client: TestClient, store: InMemoryStore
+    client: TestClient, store: GraphStore
 ) -> None:
     learner_id = new_learner(client)
     body = diagnostic(client, learner_id)
@@ -314,7 +314,7 @@ def test_diagnostic_asks_a_question_from_the_pack(
 
 
 def test_diagnostic_ends_with_a_placement(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     """A learner who knows the first four concepts and nothing after."""
     learner_id = new_learner(client)
@@ -407,7 +407,7 @@ def test_map_for_a_new_learner(client: TestClient) -> None:
 
 
 def test_next_step_is_a_decision_with_its_why(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     learner_id = new_learner(client)
     step = next_step(client, learner_id, session="monday")
@@ -499,7 +499,7 @@ def test_next_step_for_an_unknown_learner(client: TestClient) -> None:
 
 
 def test_an_attempt_updates_the_estimates(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     learner_id = new_learner(client)
     response = client.post("/events", json=attempt(learner_id, "gradient-recall"))
@@ -537,7 +537,7 @@ def test_a_wrong_answer_lowers_prerequisites_too(client: TestClient) -> None:
 
 
 def test_a_known_wrong_answer_names_its_misconception(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     learner_id = new_learner(client)
     client.post(
@@ -561,7 +561,7 @@ def test_a_known_wrong_answer_names_its_misconception(
 
 
 def test_later_events_amend_an_attempt(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     learner_id = new_learner(client)
     attempt_id = client.post(
@@ -689,7 +689,7 @@ def test_a_review_answer_moves_the_next_review_on(
 
 
 def test_a_delayed_outcome_becomes_the_decisions_reward(
-    client: TestClient, store: InMemoryStore, validator: Validator
+    client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
     learner_id = new_learner(client)
     decision_id = next_step(client, learner_id)["decision_id"]
