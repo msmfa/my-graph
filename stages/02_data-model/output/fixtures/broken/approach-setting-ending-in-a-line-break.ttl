@@ -1,0 +1,19 @@
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
+# an address has no white space in it, and that holds for the addresses an
+# approach points at too. The setting below is not the real "steady pace".
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+approach:spaced-setting a lp:TeachingApproach ;
+    skos:prefLabel "An approach with a line break in one setting" ;
+    lp:startsFrom lp:ConcreteFirst ;
+    lp:stepSize lp:MediumSteps ;
+    lp:dialogueStyle lp:Direct ;
+    lp:usesInterestAnalogies false ;
+    lp:usesContrastingCases false ;
+    lp:usesErroneousExamples false ;
+    lp:interleavingDose lp:NoInterleaving ;
+    lp:pacing <https://learning-platform.example/ontology#SteadyPace\u000A> ;
+    lp:sessionLength lp:MediumSession .

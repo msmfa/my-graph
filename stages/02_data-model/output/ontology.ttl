@@ -10,6 +10,11 @@
 #           prov:wasInformedBy, prov:endedAtTime
 #   xAPI    xapi:timeStamp, xapi:response, xapi:success, xapi:duration
 #
+# One difference from xAPI's own file: there, response, success and duration
+# are declared on a statement's result (xapi:Result). Here they sit straight
+# on the attempt, which is the statement. With no reasoner running, that
+# changes nothing; a reasoner would also type every attempt as a result.
+#
 # Data is typed with our own classes (agents with prov:Person or
 # prov:SoftwareAgent), so nothing here needs a reasoner, and the store should
 # not run one (see named-graphs.md). The subclass, domain and

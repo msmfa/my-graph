@@ -1,0 +1,9 @@
+# BROKEN ON PURPOSE. Added to the good catalog fixture, this breaks one rule:
+# an address has no white space in it, not even a line break at the end.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+
+pack:another-pack
+    lp:publishedGraph <https://learning-platform.example/graph/pack/another-pack/1.0.0\u000A> ;
+    lp:liveGraph <https://learning-platform.example/graph/pack/another-pack/1.0.0\u000A> .

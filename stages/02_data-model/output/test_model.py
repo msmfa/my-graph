@@ -704,6 +704,13 @@ APPROACH_CASES: dict[str, set[Finding]] = {
     "note-in-the-approaches-graph": {
         Finding("approach-graph-strays", BASE + "approach/note"),
     },
+    "approach-address-ending-in-a-line-break": {
+        Finding("approach-graph-strays", BASE + "approach/plain\n"),
+    },
+    "approach-setting-ending-in-a-line-break": {
+        approach_shape("spaced-setting", LP.pacing),
+        Finding("approach-graph-strays", BASE + "approach/spaced-setting"),
+    },
 }
 
 CATALOG_CASES: dict[str, set[Finding]] = {
@@ -735,6 +742,12 @@ CATALOG_CASES: dict[str, set[Finding]] = {
         Finding("catalog-strays", str(PACK_NODE)),
     },
     "published-version-of-another-pack": {
+        Finding("catalog-strays", str(PACK_NODE)),
+    },
+    "version-graph-address-ending-in-a-line-break": {
+        Finding("catalog-strays", BASE + "pack/another-pack"),
+    },
+    "another-relation-to-a-version-graph": {
         Finding("catalog-strays", str(PACK_NODE)),
     },
 }
@@ -1015,16 +1028,26 @@ def test_a_learner_record_must_point_at_the_right_kind_of_content(
     assert Finding("dangling-references", LEARNER + node) in learner_findings(ds)
 
 
-def republish_without(ds: Dataset, misconception: URIRef) -> None:
-    """Turn the fixture pack into version 0.2.0, which drops one misconception."""
-    pack = ds.graph(PACK_GRAPH)
-    pack.remove((misconception, None, None))
-    pack.remove((None, None, misconception))
-    pack.set((PACK_NODE, LP.version, Literal("0.2.0")))
+def publish_next_version(ds: Dataset, without: URIRef) -> None:
+    """Publish version 0.2.0 of the fixture pack, which drops one misconception.
+
+    Version 0.1.0 stays where it is: a published version is never changed.
+    """
+    following = ds.graph(NEXT_PACK_GRAPH)
+    for triple in ds.graph(PACK_GRAPH):
+        if without not in triple:
+            following.add(triple)
+    following.set((PACK_NODE, LP.version, Literal("0.2.0")))
     catalog = ds.graph(CATALOG_GRAPH)
     catalog.add((PACK_NODE, LP.publishedGraph, NEXT_PACK_GRAPH))
     catalog.set((PACK_NODE, LP.liveGraph, NEXT_PACK_GRAPH))
     assert catalog_findings(ds) == set()
+
+
+def against_next_version(ds: Dataset) -> set[Finding]:
+    """The learner graph checked against version 0.2.0 of the pack."""
+    world = as_default_graph(ds, LEARNER_GRAPH, NEXT_PACK_GRAPH, APPROACHES_GRAPH)
+    return query_findings(world, "learner-pack-checks")
 
 
 def test_republishing_a_pack_does_not_turn_a_learners_history_into_errors() -> None:
@@ -1036,15 +1059,38 @@ def test_republishing_a_pack_does_not_turn_a_learners_history_into_errors() -> N
     assert isinstance(shown, URIRef)
     assert learner.value(attempt, LP.packGraph) == PACK_GRAPH
 
-    republish_without(ds, shown)
+    publish_next_version(ds, shown)
     assert learner_findings(ds) == set()
 
     # A record written against the new version may not point at what it dropped.
     learner.set((attempt, LP.packGraph, NEXT_PACK_GRAPH))
-    assert learner_findings(ds) == {
+    assert learner_findings(ds) == set()
+    assert against_next_version(ds) == {
         Finding("dangling-references", str(attempt)),
         Finding("misattributed-misconceptions", str(attempt)),
     }
+
+
+def test_checking_against_a_version_no_record_names_is_refused() -> None:
+    """The wrong pack version in view must not pass in silence."""
+    ds = load_dataset()
+    learner = ds.graph(LEARNER_GRAPH)
+    shown = learner.value(URIRef(LEARNER + "/attempt/2"), LP.showedMisconception)
+    assert isinstance(shown, URIRef)
+    publish_next_version(ds, shown)
+
+    found = against_next_version(ds)
+    assert {f.check for f in found} == {"no-pack-in-view"}
+    assert len(found) == 29
+
+
+def test_checking_against_another_pack_is_refused() -> None:
+    """A pack that no record names must not pass in silence either."""
+    ds = load_dataset()
+    pack = ds.graph(PACK_GRAPH)
+    pack.set((PACK_NODE, LP.slug, Literal("another-pack")))
+    found = {f for f in learner_findings(ds) if f.check == "no-pack-in-view"}
+    assert len(found) == 29
 
 
 def test_a_correction_about_a_concept_must_name_a_pack_version() -> None:
@@ -1176,10 +1222,17 @@ class MapRow:
     next_review: datetime | None = None
 
 
-def learner_map(ds: Dataset) -> dict[str, MapRow]:
-    world = as_default_graph(ds, PACK_GRAPH, LEARNER_GRAPH)
+def learner_map(ds: Dataset, *also: URIRef, of: str = LEARNER) -> dict[str, MapRow]:
+    """The map of one learner, read over the pack graph and their own graph.
+
+    ``also`` puts further graphs in view, which a caller should never do;
+    the rows of each learner must still be their own.
+    """
+    world = as_default_graph(ds, PACK_GRAPH, LEARNER_GRAPH, *also)
     result: dict[str, MapRow] = {}
     for row in rows(world, QUERIES / "views" / "learner-map.rq"):
+        if str(row["learner"]) != of:
+            continue
         concept = str(row["concept"]).removeprefix(PACK + "concept/")
         assert concept not in result, f"{concept} appears twice in the map"
         assert isinstance(row["label"], Literal)
@@ -1262,12 +1315,56 @@ def test_learner_map_needs_all_three_kinds_of_evidence() -> None:
 
 
 def test_learner_map_for_a_new_learner_offers_only_the_starting_concept() -> None:
+    """A new learner's graph holds the learner and nothing they have done yet."""
     ds = load_dataset()
-    ds.remove_graph(ds.graph(LEARNER_GRAPH))
+    learner = ds.graph(LEARNER_GRAPH)
+    for subject in set(learner.subjects()):
+        if str(subject) != LEARNER:
+            learner.remove((subject, None, None))
+    learner.remove((URIRef(LEARNER), LP.accommodation, None))
+    assert learner_findings(ds) == set()
     fresh = learner_map(ds)
     assert set(fresh) == set(EXPECTED_MAP)
     assert {name for name, row in fresh.items() if row.ready} == {"gradient-of-a-curve"}
     assert all(row.mastery is None and not row.mastered for row in fresh.values())
+
+
+def test_learner_map_with_no_learner_in_view_is_empty() -> None:
+    ds = load_dataset()
+    ds.remove_graph(ds.graph(LEARNER_GRAPH))
+    world = as_default_graph(ds, PACK_GRAPH, LEARNER_GRAPH)
+    assert rows(world, QUERIES / "views" / "learner-map.rq") == []
+
+
+def test_learner_map_never_mixes_two_learners() -> None:
+    """A caller should put one learner graph in view. If two get in, each
+    learner's rows are still built from their own records alone."""
+    ds = load_dataset()
+    other = URIRef(OTHER_LEARNER)
+    other_graph = URIRef(BASE + "graph/learner/" + OTHER_LEARNER.rsplit("/", 1)[-1])
+    theirs = ds.graph(other_graph)
+    theirs.add((other, RDF.type, LP.Learner))
+    estimate = URIRef(OTHER_LEARNER + "/mastery/fixture-differentiation/power-rule")
+    theirs.add((estimate, RDF.type, LP.MasteryEstimate))
+    theirs.add((estimate, LP.forLearner, other))
+    theirs.add((estimate, LP.forConcept, URIRef(PACK + "concept/power-rule")))
+    theirs.add((estimate, LP.probability, Literal(Decimal("0.11"))))
+    for flag in (LP.canExplain, LP.canApply, LP.canRetain):
+        theirs.add((estimate, flag, Literal(False)))
+
+    assert learner_map(ds, other_graph) == EXPECTED_MAP
+
+    second = learner_map(ds, other_graph, of=OTHER_LEARNER)
+    assert set(second) == set(EXPECTED_MAP)
+    assert second["power-rule"].mastery == Decimal("0.11")
+    assert all(
+        row.mastery is None for name, row in second.items() if name != "power-rule"
+    )
+    # Nothing the first learner has mastered opens a concept for the second.
+    assert {name for name, row in second.items() if row.ready} == {
+        "gradient-of-a-curve"
+    }
+    assert all(row.next_review is None for row in second.values())
 
 
 # --------------------------------------------------------------------------

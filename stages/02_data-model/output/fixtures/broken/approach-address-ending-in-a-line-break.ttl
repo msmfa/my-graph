@@ -1,0 +1,17 @@
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
+# an address has no white space in it, not even a line break at the end.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+<https://learning-platform.example/approach/plain\u000A> a lp:TeachingApproach ;
+    skos:prefLabel "An approach whose address ends in a line break" ;
+    lp:startsFrom lp:ConcreteFirst ;
+    lp:stepSize lp:MediumSteps ;
+    lp:dialogueStyle lp:Direct ;
+    lp:usesInterestAnalogies false ;
+    lp:usesContrastingCases false ;
+    lp:usesErroneousExamples false ;
+    lp:interleavingDose lp:NoInterleaving ;
+    lp:pacing lp:SteadyPace ;
+    lp:sessionLength lp:MediumSession .

@@ -12,7 +12,7 @@ It turns the data model in the spec (`stages/01_spec/output/data-model.md`, with
 - `shapes.ttl`: SHACL shapes saying what each kind of thing must and may hold. Every shape is closed.
 - `queries/`: SPARQL checks for rules that look across nodes, and the learner map view.
 - `named-graphs.md`: the graphs, the address scheme, who writes where, and which checks read which graphs.
-- `fixtures/` and `test_model.py`: a made-up pack and learner that pass, 91 broken files that each break one rule, and the tests.
+- `fixtures/` and `test_model.py`: a made-up pack and learner that pass, 95 broken files that each break one rule, and the tests.
 - `model-summary.md`: the five-minute read for Michael, with the choices the spec left open. `review.md`: the choices parked for him.
 - `cross_check.py` and `cross-check/`: a rerun of every query on RDF4J.
 
@@ -20,7 +20,7 @@ No runtime code is in this stage. The rules about which graphs a check reads are
 
 ## What a reviewer should try to break
 
-1. **Privacy.** A learner graph holds only what `privacy.md` allows. Nothing outside a learner's graph names that learner by address, so deleting a learner is dropping one graph. A pack graph, which is public, holds no learner data and nothing about staff beyond a kind and a label. Addresses have a fixed form, so none can carry a name or reach into another graph.
+1. **Privacy.** A learner graph holds only what `privacy.md` allows. Nothing outside a learner's graph names that learner by address, so deleting a learner is dropping one graph. A pack graph, which is public, holds no learner data and nothing about staff beyond a kind and a label. Addresses have a fixed form, so none can reach into another graph, and none in a learner graph can carry a name. (The words of a name inside a pack address are free: `review.md`, item 4.)
 2. **Content integrity.** No prerequisite cycles, no orphan concepts, every question has a wrong answer tagged with a misconception of a concept it assesses, every content item has a source, and nothing passes the publish check unless a review that names a person accepted or edited one named drafting run.
 3. **The learner map.** Mastered means the estimate says the learner can explain, apply and retain. Ready means not mastered and every direct prerequisite mastered.
 4. **The tests themselves.** Each rule should have a test that fails when the rule is removed or loosened.
@@ -29,9 +29,9 @@ No runtime code is in this stage. The rules about which graphs a check reads are
 
 From the workspace root:
 
-- `uv run pytest stages/02_data-model/output` gives 663 passed.
+- `uv run pytest stages/02_data-model/output` gives 671 passed.
 - `uv run pyright stages/02_data-model/output` gives 0 errors.
-- The RDF4J cross-check (needs Java 17 and Maven; the two commands are at the top of `cross_check.py`) gives 2,160 query runs over 90 sets of fixtures with 0 differences from rdflib, and 0 statements mentioning the learner after their graph is dropped.
+- The RDF4J cross-check (needs Java 17 and Maven; the two commands are at the top of `cross_check.py`) gives 2,184 query runs over 91 sets of fixtures with 0 differences from rdflib, and 0 statements mentioning the learner after their graph is dropped.
 
 ## How it was built, including where the method slipped
 
@@ -41,12 +41,13 @@ From the workspace root:
 - **Adversarial review, round 2** (same reviewer settings, fresh context): 2 blockers and 7 should-fix findings. The software reviewer could still pass by also being typed as a person; a learner's id could be written into a pack at a look-alike address; the approaches graph and the catalog had no checks of their own; nothing recorded which pack version a learner saw; a correction to a published item could not be drafted; 13 loosened rules went unnoticed by the tests. For this round the fixtures and tests were written first and seen failing (121 failures), then the model was changed (b78ff21).
 - **Adversarial review, round 3** (same settings, fresh context): 2 blockers and 4 should-fix findings, all in what round 2 had added. The rule for laying drafts over the live pack let a draft delete or change reviewed content unseen; a learner record could name a pack version nobody published and so skip the checks against the pack; addresses were checked by their beginning only, so `..` segments got through; four rules had no test; times without a time zone were accepted. Tests first again (148 failures), then the model. The draft-overlay rule was taken out of this stage: how a candidate pack is built from drafts is stage 03's to design, with the traps listed below.
 - **Adversarial review, round 4** (same settings, fresh context): 1 blocker and 2 should-fix findings. A learner's id could still be used as the name of an approach or of a pack in the catalog; nothing said the proposed-content graph may not name a learner; "NaN" and "Infinity" were accepted as numbers. Tests first (133 failures), then the model. Learner ids now have a form (`l_…`) that no name can have, so the rule holds in every graph without a check of its own.
-- **Adversarial review, round 5:** see `check.md`.
-- **A test of the tests.** A script removes or loosens one rule at a time in a copy and reruns the suite. The result is in `check.md`. The script is not in the repository.
+- **Adversarial review, round 5** (same settings, fresh context): no blockers, 4 should-fix findings and 3 minor ones. Checking a learner against a pack version that none of their records name passed in silence; the white-space rules of the approaches graph and the catalog had no test; two sentences here and in `model-summary.md` claimed more than the checks deliver (that no address can carry a name; true only in a learner graph); this file pointed at a `check.md` that did not exist yet. Tests first (8 failures), then the two queries. The learner map now names its learner on every row and builds each row from that learner's records alone.
+- **A test of the tests.** A script removes or loosens one rule at a time in a copy and reruns the suite; a change the suite does not notice marks a rule with no real test. The script is not in the repository. Loosening rules (56 changes, run after round 4): none went unnoticed. Removing one line of a check query at a time: the last complete run (194 changes, before round 4) left one unnoticed, a line that did nothing and has since gone; a rerun after round 4 was stopped part-way for the round 5 changes and had found one more, the catalog's "nothing else" rule for a statement that points at a real version, which now has a broken fixture. Removing one rule of the shapes at a time (428 changes) has only been run part-way, about 180 changes, with none unnoticed. Each of the four fixtures added in round 5 was checked by hand: with its rule deleted in a copy, its test fails.
 
 ## What was not run
 
 - **GraphDB itself.** It could not be downloaded in the build sandbox. RDF4J, the query engine inside GraphDB, stood in for it. Loading these files into a real GraphDB with reasoning off is the first job of whichever stage first starts one.
+- **The whole test of the tests.** The run that removes each rule of the shapes in turn has not been finished on the final files (see above).
 - **SHACL on a second engine.** The shapes are checked by pyshacl only. That is also how they will run in the product (in our own code), so this matters less than the queries.
 - **The no-mistakes gate.** It lives on Michael's Mac and this branch was built in the cloud. The branch is on GitHub, waiting for the gate; no pull request is open.
 
@@ -73,7 +74,7 @@ Each belongs to a later stage, which should add it to the ontology and shapes wi
   - prerequisites that cross from one pack to another;
   - labels in more than one language.
 
-Smaller things left as they are: an attempt's `lp:during` decision need not be about the same concept as its question (mixed practice); the words used for names inside pack addresses are free; text made only of invisible characters counts as text; a duration may be any positive length and a reward any plain number; the tests read values after the library has tidied how they are written, so the rule that the tidied graph is what gets stored (`named-graphs.md`, rule 6) is stage 03's and 04's to follow; the cross-check covers the good fixtures and every broken fixture but not the variations the tests build in memory.
+Smaller things left as they are: an attempt's `lp:during` decision need not be about the same concept as its question (mixed practice); the words used for names inside pack addresses are free; text made only of invisible characters counts as text; a duration may be zero or any longer length and a reward any plain number; the tests read values after the library has tidied how they are written, so the rule that the tidied graph is what gets stored (`named-graphs.md`, rule 6) is stage 03's and 04's to follow; the cross-check covers the good fixtures and every broken fixture except the five whose addresses end in a line break (RDF4J refuses to load those at all), and not the variations the tests build in memory.
 
 ## Open items for Michael
 

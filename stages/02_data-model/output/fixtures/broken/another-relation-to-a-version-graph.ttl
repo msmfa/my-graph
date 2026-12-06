@@ -1,0 +1,9 @@
+# BROKEN ON PURPOSE. Added to the good catalog fixture, this breaks one rule:
+# the catalog says which versions are published and which one is live, and
+# nothing else, even when the extra statement points at a real version.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+
+pack:fixture-differentiation rdfs:seeAlso <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> .
