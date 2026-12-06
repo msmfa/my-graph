@@ -9,9 +9,10 @@
 #   - node with no address at all (a blank node), and whatever points at it.
 #   - node whose address, or an address it points at, has white space in it
 #     (a line break at the end would slip past the other tests).
-# With these, dropping the learner's graph removes every mention of them,
-# and every address in the graph has a fixed form. Form only: what an id
-# or a record's number spells is the engine's to choose well.
+# With these, learner-graph-strays.rq and shapes.ttl, dropping the learner's
+# graph removes every mention of them, and every address in the graph has a
+# fixed form. Form only: what an id or a record's number spells is the
+# engine's to choose well.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 
 SELECT DISTINCT ?node

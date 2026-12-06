@@ -20,7 +20,7 @@ No runtime code is in this stage. The rules about which graphs a check reads are
 
 ## What a reviewer should try to break
 
-1. **Privacy.** A learner graph holds only what `privacy.md` allows. Nothing outside a learner's graph names that learner by address, so deleting a learner is dropping one graph. A pack graph, which is public, holds no learner data and nothing about staff beyond a kind and a label. Addresses have a fixed form, so none can reach into another graph. The checks fix the form and cannot judge what an address spells: they cannot keep a name out of a learner's id (`l_janesmith` passes), a date out of a record's number (`20100314` passes), or either out of the words of a name in a pack, which an estimate's or memory state's address repeats. So the engine must make ids at random and number records by counting, and names in packs are the pipeline's and the reviewer's to choose (`named-graphs.md`, "IRIs of the things inside").
+1. **Privacy.** A learner graph holds only what `privacy.md` allows. Nothing outside a learner's graph names that learner by address, so deleting a learner is dropping one graph. A pack graph, which is public, holds no learner data and nothing about staff beyond a kind and a label. Addresses have a fixed form, so none can reach into another graph. The checks fix the form and cannot judge what an address spells: they cannot keep a name out of a learner's id (`l_janesmith` passes), a date out of a record's number (`20100314` passes), or either out of the words of a name in a pack or of an approach; an estimate's or memory state's address repeats a pack's. So the engine must make ids at random and number records by counting, and names in packs and of approaches are the pipeline's and the reviewer's to choose (`named-graphs.md`, "IRIs of the things inside").
 2. **Content integrity.** No prerequisite cycles, no orphan concepts, every question has a wrong answer tagged with a misconception of a concept it assesses, every content item has a source, and nothing passes the publish check unless a review that names a person accepted or edited one named drafting run.
 3. **The learner map.** Mastered means the estimate says the learner can explain, apply and retain. Ready means not mastered and every direct prerequisite mastered.
 4. **The tests themselves.** Each rule should have a test that fails when the rule is removed or loosened.
@@ -49,7 +49,7 @@ From the workspace root:
 - **GraphDB itself.** It could not be downloaded in the build sandbox. RDF4J, the query engine inside GraphDB, stood in for it. Loading these files into a real GraphDB with reasoning off is the first job of whichever stage first starts one.
 - **The whole test of the tests.** The run that removes each rule of the shapes in turn has not been finished, and the run over the check queries was not repeated after its last tests were added (see above).
 - **SHACL on a second engine.** The shapes are checked by pyshacl only. That is also how they will run in the product (in our own code), so this matters less than the queries.
-- **The no-mistakes gate.** It lives on Michael's Mac and this branch was built in the cloud. The branch is on GitHub, waiting for the gate; no pull request is open.
+- **The no-mistakes gate.** It lives on Michael's Mac and this branch was built in the cloud. So the gate has not run on this branch, and no pull request is open.
 
 ## Not in the model yet
 
