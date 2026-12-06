@@ -66,6 +66,8 @@ PREFERENCE_SENTENCES: dict[str, str] = {
     "prefers_direct_explanations": "I prefer things explained directly.",
     "prefers_guiding_questions": "I prefer to be asked guiding questions.",
 }
+OWN_WORDS = "In my own words:"
+"""What comes before anything the learner wrote themselves."""
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,10 @@ def why_this_concept(
             f"Going back to {label}, because there is more to do on it and later "
             "topics build on it."
         )
+    if reason == "return":
+        # Left for another topic and now here again. Why it was left is not
+        # said: it may have been finished and slipped, or left half done.
+        return f"Returning to {label}, because there is more to do on it."
     if not builds_on_something:
         return (
             f"Starting with {label}, because nothing else in this subject comes "
@@ -146,65 +152,70 @@ def why_this_approach(
 ) -> str:
     """Why this approach, said only from what has really happened.
 
-    ``went`` is how each approach has gone for this learner in this context
-    (the first step on a topic and the later ones are judged apart), from 0
-    to 1; ``theirs`` the same for learners like them. ``allowed`` is how
-    many approaches were open to the chooser, ``left_out`` whether any were
-    ruled out, and ``usual`` whether the chosen one is the default.
+    ``went`` is how each approach open to the chooser has gone for this
+    learner in this context (the first step on a topic and the later ones
+    are judged apart), from 0 to 1; ``theirs`` the same for learners like
+    them. ``allowed`` is how many approaches were open to the chooser,
+    ``left_out`` whether any were ruled out, and ``usual`` whether the
+    chosen one is the default.
 
     "Best" and "better" are said only of a clear lead, and "worked" or
-    "gone well" only of a result that was good.
+    "gone well" only of a result that was good. Every sentence about
+    results names the part of a topic they come from, since a learner reads
+    "the approaches tried with you" as everything tried with them; and when
+    some approaches are left out, it speaks only of those still open, since
+    one left out may have gone better than any of them.
     """
     if allowed == 1:
         if left_out:
             return "it is the only approach left once the rest are left out"
         return "it is the only approach there is for now"
+    where = (
+        "once a topic is under way" if context == "later" else "at the start of a topic"
+    )
+    tried = (
+        "the approaches still open that have been tried with you"
+        if left_out
+        else "the approaches tried with you"
+    )
     if chosen in went and len(went) > 1:
         mine = went[chosen]
         rest = max(value for name, value in went.items() if name != chosen)
         if mine > rest + LEVEL:
             if mine >= WENT_WELL:
-                return "of the approaches tried with you, it has worked best for you so far"
+                return f"it has worked best for you so far, out of {tried} {where}"
             return (
-                "none of the approaches tried with you has gone well yet, and this "
-                "one has gone least badly"
+                f"none of {tried} {where} has gone well yet, and this one has gone "
+                "least badly"
             )
         if mine < rest - LEVEL:
             return (
-                "we are checking it once more against the approach that has gone "
-                "better for you"
+                "we are checking it once more against an approach that has gone "
+                f"better for you {where}"
             )
         if max(mine, rest) >= WENT_WELL:
-            return "it has gone as well for you as any approach tried so far"
+            return f"it has gone as well for you as any of {tried} {where}"
         return (
-            "none of the approaches tried with you has gone well yet, and one more "
-            "try of this one will help tell them apart"
+            f"none of {tried} {where} has gone well yet, and one more try of this "
+            "one will help tell them apart"
         )
     if chosen in went:
         if went[chosen] >= WENT_WELL:
-            return "it has gone well for you so far"
+            return f"it has gone well for you so far {where}"
         return (
-            "it has not gone well so far, and one more try will show whether "
-            "that was chance"
+            f"it has not gone well for you so far {where}, and one more try will "
+            "show whether that was chance"
         )
     if went:
         return (
-            "we are finding out whether it suits you better than what has been "
-            "tried so far"
+            f"we are finding out whether it suits you better {where} than what has "
+            "been tried at that point so far"
         )
     if chosen in theirs and theirs[chosen] >= WENT_WELL:
-        return "it has worked well for learners like you"
-    # What is known is known of one part of a topic only, so say which part:
-    # results on later steps come in before any on first steps.
-    unknown = "we do not yet know what suits you"
-    unknown += (
-        " once a topic is under way"
-        if context == "later"
-        else " at the start of a topic"
-    )
+        return f"it has worked well {where} for learners like you"
     if usual:
-        return f"{unknown}, and this is our usual starting point"
-    return f"{unknown}, and trying this one will help us find out"
+        return f"we do not yet know what suits you {where}, and this is our usual starting point"
+    return f"we do not yet know what suits you {where}, and trying this one will help us find out"
 
 
 @dataclass
@@ -477,9 +488,11 @@ class Engine:
                         raise Invalid(
                             'a preference of kind "other" needs the learner\'s words'
                         )
-                    statement = body.statement
+                    # Marked as the learner's own words, so that words which
+                    # happen to open like a setting are never read as one.
+                    statement = f"{OWN_WORDS} {body.statement}"
                 elif body.statement is not None:
-                    statement = f"{sentence} In my own words: {body.statement}"
+                    statement = f"{sentence} {OWN_WORDS} {body.statement}"
                 else:
                     statement = sentence
                 model.add_correction(
@@ -526,7 +539,11 @@ class Engine:
                 # The graph may or may not have gone. Hold nothing about anyone
                 # until it is read afresh, so that a learner who did go is not
                 # still counted.
+                # A reading under way may already have passed them by, so they
+                # are marked as gone for it too. If their graph is in fact still
+                # there, the next reading after this one finds them again.
                 self.forget_similar_learners()
+                self._forget(learner_id)
                 raise
             self._forget(learner_id)
         return schemas.LearnerDeleted(learner_id=learner_id)
@@ -678,15 +695,22 @@ class Engine:
         """When each concept was last answered on while being taught.
 
         With the answer's number, so that two answers at the same instant
-        still have an order.
+        still have an order. An answer in a lesson counts for the concept the
+        lesson was on, which the learner's own record holds, and for every
+        concept the pack says its question is on. So a lesson stays a lesson
+        when its question is later dropped from the pack.
         """
+        lesson_on = {decision.iri: decision.concept for decision in records.decisions}
         latest: dict[str, tuple[datetime, int]] = {}
         for attempt in records.attempts:
-            info = pack.questions.get(attempt.question)
-            if info is None or attempt.decision is None:
+            if attempt.decision is None:
                 continue
+            info = pack.questions.get(attempt.question)
+            concepts = set(info.concepts) if info is not None else set[str]()
+            if attempt.decision in lesson_on:
+                concepts.add(lesson_on[attempt.decision])
             when = (attempt.at, attempt.number)
-            for concept in info.concepts:
+            for concept in concepts:
                 latest[concept] = max(when, latest.get(concept, when))
         return latest
 
@@ -1002,13 +1026,24 @@ class Engine:
             in_progress = [c for c in candidates if c in taught]
             if in_progress:
                 concept = max(in_progress, key=lambda c: (taught[c], c))
-                # Taught something that builds on it since last answering on it:
-                # the learner had moved on, so this is a going back.
-                since = [
-                    taught[d] for d in pack.concepts.dependents[concept] if d in taught
-                ]
-                moved_on = bool(since) and max(since) > taught[concept]
-                reason = "back" if moved_on else "carry_on"
+                # A carrying on only if the last step they were given was on this
+                # topic. Otherwise they have been on another topic since: a going
+                # back if a topic taught since builds on this one, and a
+                # returning if none does.
+                last = taught[concept]
+                latest = max(
+                    records.decisions, key=lambda d: (d.at, d.number), default=None
+                )
+                if latest is not None and latest.concept == concept:
+                    reason = "carry_on"
+                elif any(
+                    taught[d] > last
+                    for d in pack.concepts.dependents[concept]
+                    if d in taught
+                ):
+                    reason = "back"
+                else:
+                    reason = "return"
             else:
                 concept = min(
                     candidates, key=lambda c: (len(pack.concepts.requires[c]), c)
@@ -1134,8 +1169,9 @@ class Engine:
             "learn": (
                 "You have not had a lesson on it yet, so we begin by teaching it."
                 if context == "first"
-                else "You are still at the teaching step on it, so we carry on from "
-                "there."
+                # A step on it was offered before. What kind of step is not
+                # kept, so nothing is said of it: only what is known.
+                else "You are not yet secure on it, so this step teaches it."
             ),
             "practise": "Practice is pitched as near as we can to three in four right.",
             "explain": "You can do it; the next step is to explain why it works.",

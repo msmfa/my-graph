@@ -9,7 +9,7 @@ answer (rule 1 of named-graphs.md).
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Protocol, cast
 
 import httpx
@@ -136,7 +136,7 @@ class GraphDBStore:
             raise StoreError(f"the graph store answered {response.status_code}")
         return response
 
-    def _bindings(self, response: httpx.Response) -> list[dict[str, dict[str, str]]]:
+    def _bindings(self, response: httpx.Response) -> list[dict[str, dict[str, object]]]:
         try:
             found = response.json()["results"]["bindings"]
         except (ValueError, KeyError, TypeError) as unreadable:
@@ -145,7 +145,8 @@ class GraphDBStore:
             ) from unreadable
         if not isinstance(found, list):
             raise StoreError("the graph store's answer was not query results")
-        return cast("list[dict[str, dict[str, str]]]", found)
+        # Whatever came over the wire: what is in it is checked where it is used.
+        return cast("list[dict[str, dict[str, object]]]", found)
 
     def read(self, graph: str) -> Graph:
         response = self._send(
@@ -200,13 +201,16 @@ class GraphDBStore:
     def graphs(self, prefix: str) -> list[str]:
         response = self._send("GET", "/contexts", headers={"Accept": RESULTS})
         try:
-            names = [
+            found = [
                 binding["contextID"]["value"] for binding in self._bindings(response)
             ]
         except (KeyError, TypeError) as unreadable:
             raise StoreError(
                 "the graph store's answer was not a list of graphs"
             ) from unreadable
+        names = [name for name in found if isinstance(name, str)]
+        if len(names) != len(found):
+            raise StoreError("the graph store's answer was not a list of graphs")
         return sorted(name for name in names if name.startswith(prefix))
 
     def select(self, query: str, graphs: Sequence[str]) -> list[Row]:
@@ -228,7 +232,12 @@ class GraphDBStore:
             ) from unreadable
 
 
-def _term(value: dict[str, str]) -> Node:
+def _term(term: Mapping[str, object]) -> Node:
+    # The store's answer is whatever came over the wire: check it is text
+    # before it is made into a term, which would take a number as readily.
+    value = {name: part for name, part in term.items() if isinstance(part, str)}
+    if len(value) != len(term):
+        raise TypeError("a term whose parts are not all text")
     kind = value["type"]
     if kind == "uri":
         return URIRef(value["value"])

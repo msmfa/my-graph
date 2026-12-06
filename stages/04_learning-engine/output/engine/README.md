@@ -11,7 +11,7 @@ It is a Python service (FastAPI). The app's own server is its only caller.
 | `POST /learners` | Creates a learner with an age band, interests and accommodations; returns a random id |
 | `GET /learners/{id}/profile` | What the engine holds about the learner, in plain terms |
 | `PATCH /learners/{id}/profile` | A correction from the learner: "I know this", "I don't know this", or a preference |
-| `DELETE /learners/{id}` | Drops the learner's graph; nothing of theirs remains |
+| `DELETE /learners/{id}` | Drops the learner's graph and what the engine holds about them (what is derived from their results and stays is in `../review.md`, item 7) |
 | `POST /diagnostic/next` | The next placement question, or the placement (within 15 questions) |
 | `GET /learners/{id}/map?pack=` | Mastery and readiness for each concept in a pack |
 | `POST /sessions/{id}/next-step` | The next concept, activity and teaching approach, with the why |

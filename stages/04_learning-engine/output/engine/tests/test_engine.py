@@ -700,6 +700,55 @@ def test_a_delete_the_store_did_not_confirm_still_leaves_nothing_held(
         assert client.delete(f"/learners/{others[0]}").status_code == 404
 
 
+class StoppingFailingStore(StoppingStore):
+    """Stops after reading one learner, and can fail just after a delete went."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_after_next_drop = False
+
+    def drop(self, graph: str) -> None:
+        super().drop(graph)
+        if self.fail_after_next_drop:
+            self.fail_after_next_drop = False
+            raise StoreError("the graph store did not say whether the graph went")
+
+
+def test_a_delete_not_confirmed_while_everyone_is_being_read_leaves_nothing_held(
+    validator: Validator, clock: Clock
+) -> None:
+    """The reading had already passed the learner by when their graph went.
+
+    The store failed before confirming the delete. What the reading puts
+    back must not hold the learner it read before they went.
+    """
+    store = StoppingFailingStore()
+    seed(store)
+    engine = Engine(
+        store=store,
+        validator=validator,
+        settings=EngineSettings(),
+        clock=clock,
+        rng=random.Random(5),
+    )
+    with TestClient(create_app(engine)) as client:
+        others = [taught_socratically(client, went_well=True) for _ in range(5)]
+        observer = new_learner(client, **ADULT)
+    engine.forget_similar_learners()  # as if the minute had passed
+    store.stop_after = others[0]
+    reading = threading.Thread(target=engine.approach_beliefs, args=(observer,))
+    reading.start()
+    assert store.stopped.wait(timeout=20)
+    store.fail_after_next_drop = True
+    with pytest.raises(StoreError):
+        engine.delete_learner(others[0])
+    store.go_on.set()
+    reading.join(timeout=20)
+    assert not reading.is_alive()
+    # Four are left, too few to use: nothing of the deleted learner is held.
+    assert same(engine.approach_beliefs(observer), UNINFORMED)
+
+
 # --------------------------------------------------- a pack republished
 
 
@@ -768,6 +817,32 @@ def test_a_question_dropped_from_the_new_version_cannot_be_answered(
     response = client.post("/events", json=attempt(learner_id, "gradient-recall"))
     assert response.status_code == 200, response.text
     assert_valid(store, validator, learner_id)
+
+
+def test_a_lesson_is_still_a_lesson_when_its_question_is_dropped_from_the_pack(
+    client: TestClient, store: GraphStore, clock: Clock
+) -> None:
+    """The learner's own record says which topic an answer in a lesson was on.
+
+    So a pack republished without that question does not turn the lesson
+    into one that never happened, and the learner is not started on the
+    topic afresh.
+    """
+    learner_id = new_learner(client)
+    step = next_step(client, learner_id)
+    assert step["activity"] == "learn"
+    clock.forward(minutes=2)
+    wrong = attempt(
+        learner_id, "gradient-transfer", decision_id=step["decision_id"], success=False
+    )
+    assert client.post("/events", json=wrong).status_code == 200
+    publish_next_version(store, without=URIRef(question("gradient-transfer")))
+
+    clock.forward(minutes=2)
+    following = next_step(client, learner_id)
+    assert following["concept"] == step["concept"]
+    assert following["activity"] == "practise", following
+    assert "Carrying on with" in following["why"], following["why"]
 
 
 def test_reading_a_learner_after_a_republish_changes_nothing(

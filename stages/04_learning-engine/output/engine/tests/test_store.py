@@ -312,3 +312,51 @@ def test_a_size_that_is_not_a_number_does_not_vouch_for_a_repository() -> None:
     store = GraphDBStore(client, "learning-platform")
     with pytest.raises(StoreError):
         store.read(SCRATCH)
+
+
+def saying(found: object) -> GraphDBStore:
+    """A store whose every answer is these query results."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"results": {"bindings": found}})
+
+    client = httpx.Client(
+        base_url="http://graphdb.test:7200", transport=httpx.MockTransport(answer)
+    )
+    return GraphDBStore(client, "learning-platform")
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        [{"contextID": {"type": "uri", "value": 5}}],
+        [{"contextID": {"type": "uri", "value": None}}],
+        [{"contextID": None}],
+        [{"contextID": "a name on its own"}],
+        [None],
+        [5],
+    ],
+    ids=["number", "null", "no-term", "bare-string", "no-binding", "not-a-binding"],
+)
+def test_a_list_of_graphs_that_is_not_one_is_the_stores_fault(found: object) -> None:
+    """Whatever comes back, the caller sees a store failure, never a crash."""
+    with pytest.raises(StoreError):
+        saying(found).graphs("https://")
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        [{"a": {"type": "uri", "value": None}}],
+        [{"a": {"type": "uri", "value": 5}}],
+        [{"a": {"type": "literal", "value": "1", "datatype": 7}}],
+        [{"a": {"type": "literal", "value": 1}}],
+        [{"a": {"value": "no type"}}],
+        [{"a": None}],
+        [None],
+    ],
+    ids=["null", "number", "odd-datatype", "odd-literal", "no-type", "no-term", "none"],
+)
+def test_query_results_that_are_not_results_are_the_stores_fault(found: object) -> None:
+    with pytest.raises(StoreError):
+        saying(found).select("SELECT * {}", [SCRATCH])
