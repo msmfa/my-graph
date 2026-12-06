@@ -1,0 +1,425 @@
+# A small, made-up differentiation pack used only by the stage 02 tests.
+# It is loaded into the pack-version graph
+#   https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0
+# and must pass every check. Nothing here is real published content.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+@prefix pack: <https://learning-platform.example/pack/> .
+
+# ---------------------------------------------------------------- the pack
+
+pack:fixture-differentiation a lp:SubjectPack, skos:ConceptScheme ;
+    skos:prefLabel "Fixture pack: Year 12 differentiation" ;
+    lp:slug "fixture-differentiation" ;
+    lp:version "0.1.0" .
+
+# ------------------------------------------------------------------ topics
+
+<topic/differentiation> a lp:Topic, skos:Concept ;
+    skos:prefLabel "Differentiation" ;
+    skos:inScheme pack:fixture-differentiation .
+
+<topic/finding-derivatives> a lp:Topic, skos:Concept ;
+    skos:prefLabel "Finding derivatives" ;
+    skos:broader <topic/differentiation> ;
+    skos:inScheme pack:fixture-differentiation .
+
+<topic/using-derivatives> a lp:Topic, skos:Concept ;
+    skos:prefLabel "Using derivatives" ;
+    skos:broader <topic/differentiation> ;
+    skos:inScheme pack:fixture-differentiation .
+
+# ---------------------------------------------------------------- concepts
+
+<concept/gradient-of-a-curve> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Gradient of a curve at a point" ;
+    skos:definition "The gradient of a curve at a point is the gradient of the tangent to the curve at that point." ;
+    skos:broader <topic/finding-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<concept/first-principles> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Differentiation from first principles" ;
+    skos:definition "The derivative of f at x is the limit of (f(x + h) - f(x)) / h as h tends to 0." ;
+    skos:broader <topic/finding-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    lp:requires <concept/gradient-of-a-curve> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<concept/power-rule> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Power rule" ;
+    skos:definition "If y = x^n then dy/dx = n x^(n - 1)." ;
+    skos:broader <topic/finding-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    lp:requires <concept/first-principles> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<concept/differentiating-polynomials> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Differentiating sums and constant multiples" ;
+    skos:definition "Differentiate term by term: the derivative of a f(x) + b g(x) is a f'(x) + b g'(x)." ;
+    skos:broader <topic/finding-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    lp:requires <concept/power-rule> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<concept/rational-powers> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Differentiating negative and fractional powers" ;
+    skos:definition "Rewrite roots and reciprocals as powers of x, then use the power rule." ;
+    skos:broader <topic/finding-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    lp:requires <concept/power-rule> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-edited> .
+
+<concept/tangents-and-normals> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Tangents and normals" ;
+    skos:definition "The tangent at a point has the gradient m of the curve there; the normal is perpendicular to it, with gradient -1/m." ;
+    skos:broader <topic/using-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    lp:requires <concept/differentiating-polynomials>, <concept/gradient-of-a-curve> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<concept/stationary-points> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Stationary points" ;
+    skos:definition "A stationary point is a point on a curve where dy/dx = 0." ;
+    skos:broader <topic/using-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    lp:requires <concept/differentiating-polynomials> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<concept/nature-of-stationary-points> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Nature of stationary points" ;
+    skos:definition "At a stationary point, a positive second derivative means a minimum and a negative second derivative means a maximum." ;
+    skos:broader <topic/using-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    lp:requires <concept/stationary-points> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+# ----------------------------------------------------------- misconceptions
+
+<misconception/gradient-is-height> a lp:Misconception ;
+    skos:prefLabel "Reads the height as the gradient" ;
+    skos:definition "Gives the y value of the point as the gradient of the curve there." ;
+    lp:misconceptionOf <concept/gradient-of-a-curve> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/first-principles-no-limit> a lp:Misconception ;
+    skos:prefLabel "Stops at the chord" ;
+    skos:definition "Writes the gradient of the chord and never lets h tend to 0." ;
+    lp:misconceptionOf <concept/first-principles> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/power-keeps-power> a lp:Misconception ;
+    skos:prefLabel "Keeps the old power" ;
+    skos:definition "Multiplies by the power but does not reduce the power by one." ;
+    lp:misconceptionOf <concept/power-rule> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/power-drops-coefficient> a lp:Misconception ;
+    skos:prefLabel "Forgets to multiply by the power" ;
+    skos:definition "Reduces the power by one but does not multiply by the old power." ;
+    lp:misconceptionOf <concept/power-rule> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/constant-stays> a lp:Misconception ;
+    skos:prefLabel "Keeps the constant term" ;
+    skos:definition "Leaves a constant term unchanged instead of differentiating it to 0." ;
+    lp:misconceptionOf <concept/differentiating-polynomials> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/negative-power-increases> a lp:Misconception ;
+    skos:prefLabel "Raises a negative power" ;
+    skos:definition "Adds one to a negative power instead of subtracting one." ;
+    lp:misconceptionOf <concept/rational-powers> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-edited> .
+
+<misconception/normal-uses-tangent-gradient> a lp:Misconception ;
+    skos:prefLabel "Uses the tangent's gradient for the normal" ;
+    skos:definition "Writes the normal with the gradient of the curve instead of the perpendicular gradient." ;
+    lp:misconceptionOf <concept/tangents-and-normals> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/normal-negates-only> a lp:Misconception ;
+    skos:prefLabel "Negates without the reciprocal" ;
+    skos:definition "Changes the sign of the gradient for the normal but does not take the reciprocal." ;
+    lp:misconceptionOf <concept/tangents-and-normals> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/stationary-sets-y-zero> a lp:Misconception ;
+    skos:prefLabel "Solves y = 0" ;
+    skos:definition "Solves y = 0 instead of dy/dx = 0 to find stationary points." ;
+    lp:misconceptionOf <concept/stationary-points> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<misconception/second-derivative-sign-reversed> a lp:Misconception ;
+    skos:prefLabel "Reverses the second derivative test" ;
+    skos:definition "Reads a positive second derivative as a maximum and a negative one as a minimum." ;
+    lp:misconceptionOf <concept/nature-of-stationary-points> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+# --------------------------------------------------------------- questions
+
+<question/gradient-recall> a lp:Question ;
+    lp:prompt "The tangent to a curve at the point (2, 5) has gradient 3. What is the gradient of the curve at (2, 5)?" ;
+    lp:correctAnswer "3" ;
+    lp:difficulty 1 ;
+    lp:questionType lp:Recall ;
+    lp:assesses <concept/gradient-of-a-curve> ;
+    lp:hasWrongAnswer <question/gradient-recall/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/gradient-recall/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "5" ;
+    lp:reveals <misconception/gradient-is-height> .
+
+<question/first-principles-recall> a lp:Question ;
+    lp:prompt "Write down the limit that defines the derivative of f at x." ;
+    lp:correctAnswer "The limit as h tends to 0 of (f(x + h) - f(x)) / h." ;
+    lp:difficulty 2 ;
+    lp:questionType lp:Recall ;
+    lp:assesses <concept/first-principles> ;
+    lp:hasWrongAnswer <question/first-principles-recall/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/first-principles-recall/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "(f(x + h) - f(x)) / h" ;
+    lp:reveals <misconception/first-principles-no-limit> .
+
+<question/power-rule-recall> a lp:Question ;
+    lp:prompt "Differentiate y = x^5 with respect to x." ;
+    lp:correctAnswer "5x^4" ;
+    lp:difficulty 1 ;
+    lp:questionType lp:Recall ;
+    lp:assesses <concept/power-rule> ;
+    lp:hasWrongAnswer <question/power-rule-recall/wrong/1>, <question/power-rule-recall/wrong/2> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/power-rule-recall/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "5x^5" ;
+    lp:reveals <misconception/power-keeps-power> .
+
+<question/power-rule-recall/wrong/2> a lp:WrongAnswer ;
+    lp:answerText "x^4" ;
+    lp:reveals <misconception/power-drops-coefficient> .
+
+# One question may assess two concepts; its wrong answers may then reveal a
+# misconception of either.
+<question/polynomial-apply> a lp:Question ;
+    lp:prompt "Differentiate y = 3x^2 + 4x + 7 with respect to x." ;
+    lp:correctAnswer "6x + 4" ;
+    lp:difficulty 2 ;
+    lp:questionType lp:Apply ;
+    lp:assesses <concept/differentiating-polynomials>, <concept/power-rule> ;
+    lp:hasWrongAnswer <question/polynomial-apply/wrong/1>, <question/polynomial-apply/wrong/2> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/polynomial-apply/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "6x + 11" ;
+    lp:reveals <misconception/constant-stays> .
+
+<question/polynomial-apply/wrong/2> a lp:WrongAnswer ;
+    lp:answerText "6x^2 + 4x" ;
+    lp:reveals <misconception/power-keeps-power> .
+
+<question/rational-powers-apply> a lp:Question ;
+    lp:prompt "Differentiate y = 1 / x^2 with respect to x." ;
+    lp:correctAnswer "-2x^(-3)" ;
+    lp:difficulty 3 ;
+    lp:questionType lp:Apply ;
+    lp:assesses <concept/rational-powers> ;
+    lp:hasWrongAnswer <question/rational-powers-apply/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-edited> .
+
+<question/rational-powers-apply/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "-2x^(-1)" ;
+    lp:reveals <misconception/negative-power-increases> .
+
+<question/normal-transfer> a lp:Question ;
+    lp:prompt "A skate ramp follows the curve y = x^2 - 4x + 5. Find the equation of the normal to the ramp at the point where x = 3." ;
+    lp:correctAnswer "y = -x/2 + 7/2" ;
+    lp:difficulty 4 ;
+    lp:questionType lp:Transfer ;
+    lp:assesses <concept/tangents-and-normals> ;
+    lp:hasWrongAnswer <question/normal-transfer/wrong/1>, <question/normal-transfer/wrong/2> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/normal-transfer/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "y = 2x - 4" ;
+    lp:reveals <misconception/normal-uses-tangent-gradient> .
+
+<question/normal-transfer/wrong/2> a lp:WrongAnswer ;
+    lp:answerText "y = -2x + 8" ;
+    lp:reveals <misconception/normal-negates-only> .
+
+<question/stationary-apply> a lp:Question ;
+    lp:prompt "Find the x-coordinates of the stationary points of y = x^3 - 3x." ;
+    lp:correctAnswer "x = -1 and x = 1" ;
+    lp:difficulty 3 ;
+    lp:questionType lp:Apply ;
+    lp:assesses <concept/stationary-points> ;
+    lp:hasWrongAnswer <question/stationary-apply/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/stationary-apply/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "x = 0, x = -sqrt(3) and x = sqrt(3)" ;
+    lp:reveals <misconception/stationary-sets-y-zero> .
+
+<question/nature-explain> a lp:Question ;
+    lp:prompt "The curve y = x^3 - 3x has a stationary point at x = 1. Explain how the second derivative tells you whether it is a maximum or a minimum." ;
+    lp:correctAnswer "The second derivative is 6x, which is 6 at x = 1. It is positive, so the gradient is increasing through 0 and the point is a minimum." ;
+    lp:difficulty 3 ;
+    lp:questionType lp:Explain ;
+    lp:assesses <concept/nature-of-stationary-points> ;
+    lp:hasWrongAnswer <question/nature-explain/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/nature-explain/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "The second derivative is positive at x = 1, so the point is a maximum." ;
+    lp:reveals <misconception/second-derivative-sign-reversed> .
+
+# ----------------------------------------------------- teaching approaches
+
+approach:worked-example-first a lp:TeachingApproach ;
+    skos:prefLabel "Worked example first, small steps, explained directly" ;
+    lp:startsFrom lp:ConcreteFirst ;
+    lp:stepSize lp:SmallSteps ;
+    lp:dialogueStyle lp:Direct ;
+    lp:usesInterestAnalogies false ;
+    lp:usesContrastingCases false ;
+    lp:usesErroneousExamples false ;
+    lp:interleavingDose lp:LightInterleaving ;
+    lp:pacing lp:SteadyPace ;
+    lp:sessionLength lp:ShortSession .
+
+approach:socratic-contrast a lp:TeachingApproach ;
+    skos:prefLabel "Rule first, Socratic, with contrasting and erroneous examples" ;
+    lp:startsFrom lp:AbstractFirst ;
+    lp:stepSize lp:LargeSteps ;
+    lp:dialogueStyle lp:Socratic ;
+    lp:usesInterestAnalogies true ;
+    lp:usesContrastingCases true ;
+    lp:usesErroneousExamples true ;
+    lp:interleavingDose lp:HeavyInterleaving ;
+    lp:pacing lp:FastPace ;
+    lp:sessionLength lp:MediumSession .
+
+# ------------------------------------------------------ teaching materials
+
+<material/power-rule-worked-example> a lp:TeachingMaterial ;
+    lp:teaches <concept/power-rule> ;
+    lp:using approach:worked-example-first ;
+    lp:materialType lp:WorkedExample ;
+    lp:hasBlock <material/power-rule-worked-example/block/1>,
+                <material/power-rule-worked-example/block/2>,
+                <material/power-rule-worked-example/block/3> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<material/power-rule-worked-example/block/1> a lp:ContentBlock ;
+    lp:blockOrder 1 ; lp:blockKind "text" ;
+    lp:blockBody "Differentiate y = x^4." .
+<material/power-rule-worked-example/block/2> a lp:ContentBlock ;
+    lp:blockOrder 2 ; lp:blockKind "step" ;
+    lp:blockBody "Multiply by the power, then reduce the power by one: 4 times x^(4 - 1)." .
+<material/power-rule-worked-example/block/3> a lp:ContentBlock ;
+    lp:blockOrder 3 ; lp:blockKind "step" ;
+    lp:blockBody "So dy/dx = 4x^3." .
+
+<material/power-rule-erroneous-example> a lp:TeachingMaterial ;
+    lp:teaches <concept/power-rule> ;
+    lp:using approach:socratic-contrast ;
+    lp:materialType lp:ErroneousExample ;
+    lp:hasBlock <material/power-rule-erroneous-example/block/1>,
+                <material/power-rule-erroneous-example/block/2> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<material/power-rule-erroneous-example/block/1> a lp:ContentBlock ;
+    lp:blockOrder 1 ; lp:blockKind "text" ;
+    lp:blockBody "A student wrote: if y = x^6 then dy/dx = 6x^6. Find the mistake." .
+<material/power-rule-erroneous-example/block/2> a lp:ContentBlock ;
+    lp:blockOrder 2 ; lp:blockKind "text" ;
+    lp:blockBody "The power was not reduced by one. The correct derivative is 6x^5." .
+
+<material/normals-contrasting-case> a lp:TeachingMaterial ;
+    lp:teaches <concept/tangents-and-normals> ;
+    lp:using approach:socratic-contrast ;
+    lp:materialType lp:ContrastingCase ;
+    lp:hasBlock <material/normals-contrasting-case/block/1>,
+                <material/normals-contrasting-case/block/2> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-edited> .
+
+<material/normals-contrasting-case/block/1> a lp:ContentBlock ;
+    lp:blockOrder 1 ; lp:blockKind "text" ;
+    lp:blockBody "Tangent to y = x^2 at x = 1: the gradient is 2, so y - 1 = 2(x - 1)." .
+<material/normals-contrasting-case/block/2> a lp:ContentBlock ;
+    lp:blockOrder 2 ; lp:blockKind "text" ;
+    lp:blockBody "Normal to y = x^2 at x = 1: the gradient is -1/2, so y - 1 = -(x - 1) / 2." .
+
+# ----------------------------------------------------------------- sources
+
+<source/specification> a lp:Source, prov:Entity ;
+    lp:citation "Fixture source A: an exam board specification (made up for tests)." ;
+    lp:licence "Test data, no licence needed" ;
+    lp:passage "Section 7, Differentiation: items 7.1 to 7.3." .
+
+<source/teacher-notes> a lp:Source, prov:Entity ;
+    lp:citation "Fixture source B: our own teacher notes (made up for tests)." ;
+    lp:licence "Ours" ;
+    lp:passage "Notes on common mistakes in Year 12 differentiation, pages 1 to 4." .
+
+# ------------------------------------------------- drafting and review
+
+<agent/drafting-model> a prov:SoftwareAgent, prov:Agent ;
+    rdfs:label "Fixture drafting model" .
+
+<agent/reviewer-a> a prov:Person, prov:Agent ;
+    rdfs:label "Fixture reviewer A" .
+
+<activity/draft> a lp:DraftingActivity, prov:Activity ;
+    prov:wasAssociatedWith <agent/drafting-model> ;
+    prov:endedAtTime "2026-11-02T09:00:00Z"^^xsd:dateTime .
+
+<activity/review-accepted> a lp:ReviewActivity, prov:Activity ;
+    prov:wasAssociatedWith <agent/reviewer-a> ;
+    prov:wasInformedBy <activity/draft> ;
+    lp:decision lp:Accepted ;
+    prov:endedAtTime "2026-11-03T14:30:00Z"^^xsd:dateTime .
+
+<activity/review-edited> a lp:ReviewActivity, prov:Activity ;
+    prov:wasAssociatedWith <agent/reviewer-a> ;
+    prov:wasInformedBy <activity/draft> ;
+    lp:decision lp:Edited ;
+    prov:endedAtTime "2026-11-03T15:10:00Z"^^xsd:dateTime .

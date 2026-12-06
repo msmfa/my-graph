@@ -1,0 +1,168 @@
+# One made-up learner, used only by the stage 02 tests. It is loaded into
+#   https://learning-platform.example/graph/learner/l-7f3k9q2m
+# and must pass every check. The id is a pseudonym; no real person exists.
+
+@base <https://learning-platform.example/learner/l-7f3k9q2m/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xapi: <https://w3id.org/xapi/ontology#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix learner: <https://learning-platform.example/learner/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+@prefix concept:  <https://learning-platform.example/pack/fixture-differentiation/concept/> .
+@prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
+@prefix misconception: <https://learning-platform.example/pack/fixture-differentiation/misconception/> .
+
+# ------------------------------------------------------------- the learner
+
+learner:l-7f3k9q2m a lp:Learner, prov:Agent ;
+    lp:pseudonymousId "l-7f3k9q2m" ;
+    lp:ageBand lp:Age16to17 ;
+    lp:statedInterest "skateboarding", "music production" ;
+    lp:accommodation <accommodation/1> .
+
+<accommodation/1> a lp:Accommodation ;
+    lp:accommodationType lp:ShorterSessions ;
+    lp:setBy lp:SetByLearner ;
+    lp:setAt "2026-11-10T16:00:00Z"^^xsd:dateTime .
+
+# --------------------------------------------------------------- decisions
+
+<decision/1> a lp:Decision, prov:Activity ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:power-rule ;
+    lp:chosenApproach approach:worked-example-first ;
+    lp:alternative approach:socratic-contrast ;
+    lp:why "Starting with a worked example, because you have not met the power rule before." ;
+    lp:reward 0.8 ;
+    prov:endedAtTime "2026-11-11T16:05:00Z"^^xsd:dateTime .
+
+<decision/2> a lp:Decision, prov:Activity ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:differentiating-polynomials ;
+    lp:chosenApproach approach:socratic-contrast ;
+    lp:alternative approach:worked-example-first ;
+    lp:why "Asking guiding questions this time, because you needed no hints on the power rule." ;
+    prov:endedAtTime "2026-11-12T16:02:00Z"^^xsd:dateTime .
+
+# ---------------------------------------------------------------- attempts
+
+# A diagnostic answer: no teaching decision was in play.
+<attempt/1> a lp:Attempt, xapi:Statement ;
+    lp:by learner:l-7f3k9q2m ;
+    lp:about question:gradient-recall ;
+    xapi:timeStamp "2026-11-10T16:10:00Z"^^xsd:dateTime ;
+    xapi:response "3" ;
+    xapi:success true ;
+    xapi:duration "PT21S"^^xsd:duration ;
+    lp:confidence 0.9 ;
+    lp:hintsUsed 0 .
+
+# Another diagnostic answer, on a concept far ahead: wrong, with a low-scoring explanation.
+<attempt/2> a lp:Attempt, xapi:Statement ;
+    lp:by learner:l-7f3k9q2m ;
+    lp:about question:nature-explain ;
+    xapi:timeStamp "2026-11-10T16:14:00Z"^^xsd:dateTime ;
+    xapi:response "It is positive so it is a maximum." ;
+    xapi:success false ;
+    xapi:duration "PT1M40S"^^xsd:duration ;
+    lp:confidence 0.3 ;
+    lp:hintsUsed 0 ;
+    lp:explanationScore 0.2 ;
+    lp:errorType lp:ConceptualError ;
+    lp:showedMisconception misconception:second-derivative-sign-reversed .
+
+<attempt/3> a lp:Attempt, xapi:Statement ;
+    lp:by learner:l-7f3k9q2m ;
+    lp:about question:power-rule-recall ;
+    lp:during <decision/1> ;
+    xapi:timeStamp "2026-11-11T16:20:00Z"^^xsd:dateTime ;
+    xapi:response "5x^4" ;
+    xapi:success true ;
+    xapi:duration "PT38S"^^xsd:duration ;
+    lp:confidence 0.9 ;
+    lp:hintsUsed 0 .
+
+# Confident and wrong: the answer matches a tagged wrong answer.
+<attempt/4> a lp:Attempt, xapi:Statement ;
+    lp:by learner:l-7f3k9q2m ;
+    lp:about question:polynomial-apply ;
+    lp:during <decision/2> ;
+    xapi:timeStamp "2026-11-12T16:15:00Z"^^xsd:dateTime ;
+    xapi:response "6x + 11" ;
+    xapi:success false ;
+    xapi:duration "PT1M12S"^^xsd:duration ;
+    lp:confidence 0.8 ;
+    lp:hintsUsed 1 ;
+    lp:errorType lp:ConceptualError ;
+    lp:showedMisconception misconception:constant-stays .
+
+# ------------------------------------------------------ profile correction
+
+<correction/1> a lp:ProfileCorrection ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:correctionKind lp:KnowsThis ;
+    lp:forConcept concept:gradient-of-a-curve ;
+    lp:statement "I already know this from GCSE." ;
+    lp:correctedAt "2026-11-10T16:30:00Z"^^xsd:dateTime .
+
+# -------------------------------------------------------- mastery estimates
+
+<mastery/gradient-of-a-curve> a lp:MasteryEstimate ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:gradient-of-a-curve ;
+    lp:probability 0.97 ;
+    lp:canExplain true ; lp:canApply true ; lp:canRetain true ;
+    lp:estimatedAt "2026-11-10T16:30:00Z"^^xsd:dateTime ;
+    lp:evidence <attempt/1>, <correction/1> .
+
+<mastery/first-principles> a lp:MasteryEstimate ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:first-principles ;
+    lp:probability 0.95 ;
+    lp:canExplain true ; lp:canApply true ; lp:canRetain true ;
+    lp:estimatedAt "2026-11-11T16:25:00Z"^^xsd:dateTime .
+
+<mastery/power-rule> a lp:MasteryEstimate ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:power-rule ;
+    lp:probability 0.96 ;
+    lp:canExplain true ; lp:canApply true ; lp:canRetain true ;
+    lp:estimatedAt "2026-11-11T16:25:00Z"^^xsd:dateTime ;
+    lp:evidence <attempt/3> .
+
+# Shaky: can apply it, but has not explained it or kept it over time.
+<mastery/differentiating-polynomials> a lp:MasteryEstimate ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:differentiating-polynomials ;
+    lp:probability 0.62 ;
+    lp:canExplain false ; lp:canApply true ; lp:canRetain false ;
+    lp:estimatedAt "2026-11-12T16:16:00Z"^^xsd:dateTime ;
+    lp:evidence <attempt/4> .
+
+# Tried in the diagnostic and missed; its prerequisites are not in place.
+<mastery/nature-of-stationary-points> a lp:MasteryEstimate ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:nature-of-stationary-points ;
+    lp:probability 0.08 ;
+    lp:canExplain false ; lp:canApply false ; lp:canRetain false ;
+    lp:estimatedAt "2026-11-10T16:15:00Z"^^xsd:dateTime ;
+    lp:evidence <attempt/2> .
+
+# ----------------------------------------------------------- memory states
+
+<memory/power-rule> a lp:MemoryState ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:power-rule ;
+    lp:stability 12.5 ;
+    lp:memoryDifficulty 4.2 ;
+    lp:lastReviewedAt "2026-11-11T16:20:00Z"^^xsd:dateTime ;
+    lp:nextReviewAt "2026-11-23T16:20:00Z"^^xsd:dateTime .
+
+<memory/differentiating-polynomials> a lp:MemoryState ;
+    lp:forLearner learner:l-7f3k9q2m ;
+    lp:forConcept concept:differentiating-polynomials ;
+    lp:stability 1.8 ;
+    lp:memoryDifficulty 6.9 ;
+    lp:lastReviewedAt "2026-11-12T16:15:00Z"^^xsd:dateTime ;
+    lp:nextReviewAt "2026-11-14T16:15:00Z"^^xsd:dateTime .

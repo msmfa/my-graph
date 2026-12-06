@@ -1,0 +1,24 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# a question type outside recall, apply, transfer, explain.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<question/odd-type> a lp:Question ;
+    lp:prompt "Differentiate y = x^2 with respect to x." ;
+    lp:correctAnswer "2x" ;
+    lp:difficulty 1 ;
+    lp:questionType lp:Guess ;
+    lp:assesses <concept/power-rule> ;
+    lp:hasWrongAnswer <question/odd-type/wrong/1> ;
+    prov:wasDerivedFrom <source/teacher-notes> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
+
+<question/odd-type/wrong/1> a lp:WrongAnswer ;
+    lp:answerText "x" ;
+    lp:reveals <misconception/power-drops-coefficient> .

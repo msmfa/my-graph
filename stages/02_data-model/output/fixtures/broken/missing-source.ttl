@@ -1,0 +1,16 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# a content item with no prov:wasDerivedFrom Source.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<misconception/unsourced> a lp:Misconception ;
+    skos:prefLabel "Differentiates the constant to itself" ;
+    skos:definition "Writes the derivative of a constant as the same constant." ;
+    lp:misconceptionOf <concept/differentiating-polynomials> ;
+    prov:wasGeneratedBy <activity/review-accepted> .

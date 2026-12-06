@@ -1,0 +1,18 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# a concept with no prerequisite link in either direction cannot be placed on the map.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<concept/small-angle-approximations> a lp:Concept, skos:Concept ;
+    skos:prefLabel "Small angle approximations" ;
+    skos:definition "For small x in radians, sin x is close to x." ;
+    skos:broader <topic/finding-derivatives> ;
+    skos:inScheme pack:fixture-differentiation ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .
