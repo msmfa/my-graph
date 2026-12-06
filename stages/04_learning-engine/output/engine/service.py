@@ -734,8 +734,8 @@ class Engine:
 
         Only the learner's own record is used: which concept each step was
         on, and which step each answer was given in. So the reason does not
-        change when a pack is republished, and a question on one topic set
-        in another topic's lesson counts for neither.
+        change when a pack is republished, and an answer counts for the
+        topic its step was on, whatever topic the question is filed under.
 
         A going back if, since the learner last answered in a step on this
         concept (or ever, if they never have), they have been given a step
@@ -743,8 +743,12 @@ class Engine:
         one. Being given the step is enough: to the learner that topic has
         been reached. Otherwise it is a concept they have started if they
         have answered in a step on it.
+
+        An answer is taken to be no earlier than the step it was given in:
+        its time comes from the learner's device, whose clock may run slow.
         """
         on = {decision.iri: decision.concept for decision in records.decisions}
+        given = {decision.iri: decision.at for decision in records.decisions}
         answered: dict[str, datetime] = {}
         reached: dict[str, datetime] = {}
         for decision in records.decisions:
@@ -754,8 +758,9 @@ class Engine:
         for attempt in records.attempts:
             lesson = on.get(attempt.decision or "")
             if lesson is not None:
-                answered[lesson] = max(attempt.at, answered.get(lesson, attempt.at))
-                reached[lesson] = max(attempt.at, reached[lesson])
+                when = max(attempt.at, given[attempt.decision or ""])
+                answered[lesson] = max(when, answered.get(lesson, when))
+                reached[lesson] = max(when, reached[lesson])
         later = [reached[d] for d in self._builds_on(pack, concept) if d in reached]
         if later and (concept not in answered or max(later) > answered[concept]):
             return "back"

@@ -7,6 +7,8 @@ states and reads what they are told.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 from rdflib import Namespace, URIRef
@@ -877,6 +879,51 @@ def test_a_question_on_a_later_topic_does_not_make_the_one_before_it_a_going_bac
     assert "Going back" not in step["why"], step["why"]
     assert "Next is" in step["why"], step["why"]
     assert "you are secure on everything it builds on" in step["why"], step["why"]
+
+
+@pytest.mark.parametrize("minutes_slow", [0, 5])
+def test_an_answer_in_the_going_back_step_ends_the_going_back(
+    client: TestClient, clock: Clock, minutes_slow: int
+) -> None:
+    """Sent back to the first topic, they answer in that step and ask again.
+
+    Nothing has been given since but that topic, so it is no longer a going
+    back: whether the clock has not moved at all between the step on the
+    later topic and the answer, or the learner's device runs slow and stamps
+    the answer earlier than the step it was given in.
+    """
+    learner_id = new_learner(client)
+    knows(client, learner_id, "gradient-of-a-curve")
+    moving = minutes_slow > 0
+    clock.forward(minutes=1 if moving else 0)
+    assert next_step(client, learner_id)["concept"] == concept("first-principles")
+    clock.forward(minutes=1 if moving else 0)
+    gradient = {"pack": PACK_SLUG, "concept": concept("gradient-of-a-curve")}
+    changed = client.patch(
+        f"/learners/{learner_id}/profile",
+        json={"kind": "does_not_know_this", **gradient},
+    )
+    assert changed.status_code == 200, changed.text
+    clock.forward(minutes=1 if moving else 0)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("gradient-of-a-curve")
+    assert "Going back to" in step["why"], step["why"]
+
+    clock.forward(minutes=1 if moving else 0)
+    stamped = clock.now - timedelta(minutes=minutes_slow)
+    body = attempt(
+        learner_id,
+        "gradient-recall",
+        decision_id=step["decision_id"],
+        success=False,
+        at=stamped.isoformat(),
+    )
+    assert client.post("/events", json=body).status_code == 200
+    clock.forward(minutes=1 if moving else 0)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("gradient-of-a-curve")
+    assert "Going back" not in step["why"], step["why"]
+    assert "you have started it and there is more to do on it" in step["why"]
 
 
 def test_a_topic_far_behind_what_has_been_taught_is_a_going_back(

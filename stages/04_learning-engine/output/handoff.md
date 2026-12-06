@@ -19,7 +19,7 @@ It builds the subject-agnostic engine behind the spec's REST API (`stages/01_spe
 1. **Privacy.** A learner's data is only ever in that learner's named graph. No query runs without naming its graphs. Deleting a learner drops the graph and removes their part in other learners' starting beliefs, also when the delete arrives while everyone's results are being read. Similar learners' results are used only when five or more have some; that is a head count and does not hide one learner's result from someone who can watch a starting point before and after it (see `review.md`, item 7). A learner id is 12 random characters. Error messages and the "why" never carry an address of the store or of another learner. The container keeps no access log, because a request's address holds the learner's id.
 2. **The maths.** BKT values are hand-worked in `test_bkt.py`. FSRS is compared with py-fsrs 6.3.4 in `test_fsrs.py`. The reward is the spec's formula. The stand-in is the two things the spec names (the grade of the learner's explanations, and unaided recall a day or more later); a right answer in the lesson counts for nothing. It is replaced, not added to, when the real result arrives.
 3. **Check before write.** Every path that writes a learner's graph goes through `Engine._save`, which validates first. The API tests re-validate the stored graph after writes with the whole of stage 02's checks, and one test spoils a stored graph and checks that every kind of request that writes (an answer, a hint, a grade, a confidence rating, a next step, a reward, and each kind of correction) is then refused and nothing changes.
-4. **The contract.** Every body is a tagged union with `kind`. Errors have one shape, including an address or method the API does not have (404, 405) and a fault inside the engine (500, with no detail). Text, lists, durations and times a client sends are bounded. A profile correction changes the next decision. Every decision is stored with its alternatives and a plain-English why, and each sentence of the why is tied to what has really happened with this learner or with learners like them. Six reviews running each found untrue sentences in states the tests had not reached, so treat "every sentence is true" as a claim still to attack, not as shown.
+4. **The contract.** Every body is a tagged union with `kind`. Errors have one shape, including an address or method the API does not have (404, 405) and a fault inside the engine (500, with no detail). Text, lists, durations and times a client sends are bounded. A profile correction changes the next decision. Every decision is stored with its alternatives and a plain-English why, and each sentence of the why is tied to what has really happened with this learner or with learners like them. Six reviews running each found untrue sentences in states the tests had not reached, and the seventh found none, so treat "every sentence is true" as a claim still to attack, not as shown.
 5. **The simulation.** Is the comparison fair, and does the report say only what the numbers support?
 6. **The tests themselves.** Would each test fail if the thing it names broke?
 
@@ -27,7 +27,7 @@ It builds the subject-agnostic engine behind the spec's REST API (`stages/01_spe
 
 From the workspace root:
 
-- `uv run pytest stages/04_learning-engine/output/engine`: 550 passed (about three and a half minutes).
+- `uv run pytest stages/04_learning-engine/output/engine`: 554 passed (about three and a half minutes).
 - `uv run pyright stages/04_learning-engine/output`: 0 errors.
 - `uv run ruff check stages/04_learning-engine/output`: clean.
 - The simulation behind the report: see the end of `simulation-report.md`.
@@ -122,6 +122,17 @@ The seventh reviewer's run ended without a report when the machine it ran on res
 - Which topic and which activity come next are chosen exactly as before; only the sentence about the reason changed.
 
 Each began with a test seen to fail.
+
+## The seventh adversarial review: clean
+
+Run again from the start on the code above. Verdict: clean, nothing that has to be fixed before sign-off. The reviewer ran the engine from before the sixth round's fixes beside the current one on the same random learners: over 579 next steps the topic, activity, approach, question and every other part of the answer were identical, and only the first sentence of the why differed. Its checker, written against the definitions above and working from the true order of events, found no sentence that was untrue in 12 random learners of 120 actions each. It did not rerun the whole test suite or the type check (I did, afterwards: figures under "How to check it"), and its random runs were fewer than it had planned.
+
+Four small points, all applied afterwards and not reviewed again:
+
+- A device whose clock runs slow could stamp an answer earlier than the step it was given in, and the next step then said "Going back" again. An answer now counts as no earlier than its step. Test first, seen to fail.
+- The rule for a tie (a later step and an answer at the same instant) had no test. It has one now; the code did not change.
+- `review.md` item 22 described only half of the no-questions case. It now covers the teaching step too.
+- One comment in `Engine._reason` said the opposite of the code.
 
 One slip in the second round: the wording for "the only approach left" was changed in the code a moment before its test was (a script that was to edit the test first stopped on an error, and the next step ran anyway). The test was put right straight after and passes; it was not seen to fail first.
 
