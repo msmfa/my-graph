@@ -56,7 +56,7 @@ def _events(
     )
 
 
-def _memories(
+def replay_memory(
     attempts: list[AttemptRecord], pack: Pack, speed: float
 ) -> tuple[dict[str, tuple[Memory, datetime]], list[PastReview]]:
     """Each concept's memory after the attempts, and the reviews along the way."""
@@ -87,9 +87,9 @@ def trace(records: LearnerRecords, pack: Pack, settings: EngineSettings) -> Trac
 
     # Memory: once at the usual speed to see the learner's reviews, then
     # again at the speed that best explains them.
-    _, reviews = _memories(attempts, pack, speed=1.0)
+    _, reviews = replay_memory(attempts, pack, speed=1.0)
     speed = fsrs.fit_speed(reviews)
-    memories, _ = _memories(attempts, pack, speed=speed)
+    memories, _ = replay_memory(attempts, pack, speed=speed)
 
     beliefs: dict[str, float] = {}
     changed_at: dict[str, datetime] = {}

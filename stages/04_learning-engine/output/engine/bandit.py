@@ -174,6 +174,21 @@ def posterior(prior: Mapping[str, Arm], own: Iterable[Outcome]) -> dict[str, Arm
     return {name: Arm(alpha[name], beta[name]) for name in prior}
 
 
+def _draw(names: Sequence[str], arms: Mapping[str, Arm], rng: random.Random) -> str:
+    best, highest = names[0], -1.0
+    for name in names:
+        arm = arms[name]
+        drawn = rng.betavariate(arm.alpha, arm.beta)
+        if drawn > highest:
+            best, highest = name, drawn
+    return best
+
+
+def sample(arms: Mapping[str, Arm], rng: random.Random) -> str:
+    """One Thompson draw: sample every belief once and take the highest."""
+    return _draw(sorted(arms), arms, rng)
+
+
 def choose(arms: Mapping[str, Arm], rng: random.Random) -> Choice:
     """Pick an approach by Thompson sampling, and record the chance it had."""
     names = sorted(arms)
@@ -181,10 +196,7 @@ def choose(arms: Mapping[str, Arm], rng: random.Random) -> Choice:
         return Choice(names[0], 1.0, (), False)
 
     def best_of_a_draw() -> str:
-        draws = {
-            name: rng.betavariate(arms[name].alpha, arms[name].beta) for name in names
-        }
-        return max(names, key=lambda name: draws[name])
+        return _draw(names, arms, rng)
 
     picked = best_of_a_draw()
     wins = sum(1 for _ in range(_PROPENSITY_DRAWS) if best_of_a_draw() == picked)
