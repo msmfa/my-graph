@@ -888,6 +888,34 @@ def test_a_lesson_is_still_a_lesson_when_its_question_is_dropped_from_the_pack(
     ), following["why"]
 
 
+def test_practice_is_not_promised_on_a_topic_left_with_no_questions(
+    client: TestClient, store: GraphStore, clock: Clock
+) -> None:
+    """A republish drops the only question on the topic the learner is on."""
+    learner_id = new_learner(client)
+    for known in ("gradient-of-a-curve", "first-principles", "power-rule"):
+        body = {"kind": "knows_this", "pack": PACK_SLUG, "concept": concept(known)}
+        patched = client.patch(f"/learners/{learner_id}/profile", json=body)
+        assert patched.status_code == 200, patched.text
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("differentiating-polynomials")
+    clock.forward(minutes=2)
+    answered = attempt(learner_id, "polynomial-apply", decision_id=step["decision_id"])
+    assert client.post("/events", json=answered).status_code == 200
+    publish_next_version(store, without=URIRef(question("polynomial-apply")))
+
+    clock.forward(minutes=2)
+    following = next_step(client, learner_id)
+    assert following["concept"] == step["concept"]
+    assert following["activity"] == "practise"
+    assert following["question"] is None
+    assert "Practice is pitched" not in following["why"], following["why"]
+    assert "There is no practice question on it at the moment." in following["why"], (
+        following["why"]
+    )
+
+
 def test_reading_a_learner_after_a_republish_changes_nothing(
     client: TestClient, store: GraphStore
 ) -> None:

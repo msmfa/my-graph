@@ -796,6 +796,89 @@ def test_a_topic_answered_on_in_another_topics_lesson_is_not_called_started(
     assert "at the start of a topic" in step["why"], step["why"]
 
 
+def test_a_step_given_on_a_later_topic_makes_the_earlier_one_a_going_back(
+    client: TestClient, clock: Clock
+) -> None:
+    """Given a step on the second topic, then "I do not know" of the first.
+
+    They never answered in that step, but they were given it: to the
+    learner the first topic is one they had gone past, not a starting.
+    """
+    learner_id = new_learner(client)
+    knows(client, learner_id, "gradient-of-a-curve")
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("first-principles")
+    clock.forward(minutes=2)
+    gradient = {"pack": PACK_SLUG, "concept": concept("gradient-of-a-curve")}
+    changed = client.patch(
+        f"/learners/{learner_id}/profile",
+        json={"kind": "does_not_know_this", **gradient},
+    )
+    assert changed.status_code == 200, changed.text
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("gradient-of-a-curve"), step
+    assert "Going back to" in step["why"], step["why"]
+    assert "Starting with" not in step["why"], step["why"]
+
+
+def test_a_question_on_a_later_topic_inside_this_lesson_is_not_a_going_back(
+    client: TestClient, clock: Clock
+) -> None:
+    """In their first lesson the learner is also asked a question on the next topic.
+
+    They have been given a step on one topic only, so the next step on it
+    is not a going back from anywhere.
+    """
+    learner_id = new_learner(client)
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("gradient-of-a-curve")
+    for name in ("gradient-recall", "first-principles-recall"):
+        clock.forward(minutes=2)
+        body = attempt(learner_id, name, decision_id=step["decision_id"], success=False)
+        assert client.post("/events", json=body).status_code == 200
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("gradient-of-a-curve"), step
+    assert "Going back" not in step["why"], step["why"]
+    assert "you have started it and there is more to do on it" in step["why"]
+
+
+def test_a_question_on_a_later_topic_does_not_make_the_one_before_it_a_going_back(
+    client: TestClient, clock: Clock
+) -> None:
+    """In the first topic's lesson the learner is asked a question two topics on.
+
+    When the second topic's turn comes they have been given no step on
+    anything after it: it is simply next.
+    """
+    learner_id = new_learner(client)
+    clock.forward(minutes=2)
+    step = next_step(client, learner_id)
+    assert step["concept"] == concept("gradient-of-a-curve")
+    for name in ("gradient-recall", "gradient-transfer", "power-rule-recall"):
+        clock.forward(minutes=2)
+        body = attempt(learner_id, name, decision_id=step["decision_id"])
+        assert client.post("/events", json=body).status_code == 200
+    for _ in range(8):
+        clock.forward(minutes=2)
+        step = next_step(client, learner_id)
+        if step["concept"] != concept("gradient-of-a-curve"):
+            break
+        asked = step["question"].rsplit("/", 1)[-1]
+        clock.forward(minutes=2)
+        body = attempt(
+            learner_id, asked, decision_id=step["decision_id"], explanation_score=0.9
+        )
+        assert client.post("/events", json=body).status_code == 200
+    assert step["concept"] == concept("first-principles"), step
+    assert "Going back" not in step["why"], step["why"]
+    assert "Next is" in step["why"], step["why"]
+    assert "you are secure on everything it builds on" in step["why"], step["why"]
+
+
 def test_a_topic_far_behind_what_has_been_taught_is_a_going_back(
     client: TestClient, clock: Clock
 ) -> None:

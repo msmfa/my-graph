@@ -729,6 +729,38 @@ class Engine:
                     frontier.append(dependent)
         return found
 
+    def _reason(self, records: LearnerRecords, pack: Pack, concept: str) -> str:
+        """Why this concept, from the steps the learner has been given.
+
+        Only the learner's own record is used: which concept each step was
+        on, and which step each answer was given in. So the reason does not
+        change when a pack is republished, and a question on one topic set
+        in another topic's lesson counts for neither.
+
+        A going back if, since the learner last answered in a step on this
+        concept (or ever, if they never have), they have been given a step
+        on something that builds on it, however far on, or have answered in
+        one. Being given the step is enough: to the learner that topic has
+        been reached. Otherwise it is a concept they have started if they
+        have answered in a step on it.
+        """
+        on = {decision.iri: decision.concept for decision in records.decisions}
+        answered: dict[str, datetime] = {}
+        reached: dict[str, datetime] = {}
+        for decision in records.decisions:
+            reached[decision.concept] = max(
+                decision.at, reached.get(decision.concept, decision.at)
+            )
+        for attempt in records.attempts:
+            lesson = on.get(attempt.decision or "")
+            if lesson is not None:
+                answered[lesson] = max(attempt.at, answered.get(lesson, attempt.at))
+                reached[lesson] = max(attempt.at, reached[lesson])
+        later = [reached[d] for d in self._builds_on(pack, concept) if d in reached]
+        if later and (concept not in answered or max(later) > answered[concept]):
+            return "back"
+        return "more" if concept in answered else "new"
+
     def _preferences(self, records: LearnerRecords) -> set[str]:
         """The preferences in force. Of the two about style, the later one wins."""
         held: set[str] = set()
@@ -1045,19 +1077,7 @@ class Engine:
                 concept = min(
                     candidates, key=lambda c: (len(pack.concepts.requires[c]), c)
                 )
-            # A going back if something that builds on it, however far on, has
-            # been taught since the learner was last on it. Otherwise it is one
-            # they have started if they have been given a step on it and have
-            # answered in a lesson on it; an answer to a question on it given
-            # in another topic's lesson is not a start.
-            later = [taught[d] for d in self._builds_on(pack, concept) if d in taught]
-            given = any(d.concept == concept for d in records.decisions)
-            if later and (concept not in taught or max(later) > taught[concept]):
-                reason = "back"
-            elif given and concept in taught:
-                reason = "more"
-            else:
-                reason = "new"
+            reason = self._reason(records, pack, concept)
 
             estimate = records.estimates.get(concept)
             if estimate is not None and estimate.can_apply and not estimate.can_explain:
@@ -1094,6 +1114,7 @@ class Engine:
                 own,
                 context,
                 all(self._secure(records, p) for p in pack.concepts.requires[concept]),
+                question is not None,
             )
             now = self._clock()
             node = model.add_decision(
@@ -1159,6 +1180,7 @@ class Engine:
         own: list[Outcome],
         context: str,
         ready: bool,
+        has_question: bool,
     ) -> str:
         """The plain-English reason stored with the decision. Every part of it must be true.
 
@@ -1181,7 +1203,12 @@ class Engine:
                 # kept, so nothing is said of it: only what is known.
                 else "You are not yet secure on it, so this step teaches it."
             ),
-            "practise": "Practice is pitched as near as we can to three in four right.",
+            "practise": (
+                "Practice is pitched as near as we can to three in four right."
+                if has_question
+                # A pack can be republished without a topic's questions.
+                else "There is no practice question on it at the moment."
+            ),
             "explain": "You can do it; the next step is to explain why it works.",
         }[activity]
 

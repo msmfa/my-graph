@@ -27,7 +27,7 @@ It builds the subject-agnostic engine behind the spec's REST API (`stages/01_spe
 
 From the workspace root:
 
-- `uv run pytest stages/04_learning-engine/output/engine`: 542 passed (about three and a half minutes).
+- `uv run pytest stages/04_learning-engine/output/engine`: 550 passed (about three and a half minutes).
 - `uv run pyright stages/04_learning-engine/output`: 0 errors.
 - `uv run ruff check stages/04_learning-engine/output`: clean.
 - The simulation behind the report: see the end of `simulation-report.md`.
@@ -112,6 +112,16 @@ The reviewer drove about 80 random learners through 90 to 140 actions each with 
 - Smaller. A topic answered on only inside another topic's lesson is no longer called started. "Going back" now covers a topic that anything taught builds on, however far on, where before only the topics directly after it counted and the learner was told "Starting with" or "Next is". Of an approach with no results yet the why now speaks only of that approach ("we do not yet know how well it suits you at the start of a topic"), since "we do not yet know what suits you" was untrue when an approach left out by the profile had gone well. The comparing sentences are shorter and say "we can still use" where they said "still open". A learner's map whose values the store garbles is the store's failure (503), not a fault inside the engine (500). A topic left with no questions by a republish stops the learner there; that is parked (`review.md`, item 22).
 
 Each fix began with a test seen to fail.
+
+## A seventh review that was cut off, and what I took from it
+
+The seventh reviewer's run ended without a report when the machine it ran on restarted. It left its random checker and that checker's output behind. I read the output as hints, not findings, and three were worth acting on before running the review again from the start:
+
+- **Which reason is given now comes only from the learner's own record of steps**: which topic each step was on, and which step each answer was given in (`Engine._reason`). Before, it leaned on the pack's list of which topics a question is on, so a question on a later topic set inside an earlier topic's lesson could make the earlier topic "a going back", and a step given on a later topic but not answered did not. Now it is a going back if, since the learner last answered in a step on the topic (or ever, if they never have), they were given a step on something that builds on it. Being given the step is enough: to the learner that topic had been reached. "You have started it" means they have answered in a step on it.
+- **A practice step with no question no longer says how practice is pitched.** It says "There is no practice question on it at the moment." The learner is still held on that topic (`review.md`, item 22).
+- Which topic and which activity come next are chosen exactly as before; only the sentence about the reason changed.
+
+Each began with a test seen to fail.
 
 One slip in the second round: the wording for "the only approach left" was changed in the code a moment before its test was (a script that was to edit the test first stopped on an error, and the next step ran anyway). The test was put right straight after and passes; it was not seen to fail first.
 
