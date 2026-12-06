@@ -261,3 +261,54 @@ def test_a_repository_that_is_not_there_is_never_read_as_no_data(missing: int) -
     with pytest.raises(StoreError):
         wrong.graphs("")
     assert triples(right.read(SCRATCH)) == triples(some_graph())
+
+
+def answering(change: dict[str, httpx.Response]) -> GraphDBStore:
+    """A store whose stand-in gives a set answer to some methods, like a bad proxy."""
+    stand_in = StandIn()
+    GraphDBStore(stand_in.client(), "learning-platform").write(SCRATCH, some_graph())
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method in change and "rdf-graphs" in request.url.path:
+            return change[request.method]
+        return stand_in.client().send(request)
+
+    client = httpx.Client(
+        base_url="http://graphdb.test:7200", transport=httpx.MockTransport(answer)
+    )
+    return GraphDBStore(client, "learning-platform")
+
+
+PROXY_PAGE = httpx.Response(200, text="<html>a proxy's page</html>")
+SENT_ELSEWHERE = httpx.Response(302, headers={"location": "http://elsewhere.test/"})
+
+
+@pytest.mark.parametrize("odd", [PROXY_PAGE, SENT_ELSEWHERE], ids=["page", "redirect"])
+def test_a_delete_is_done_only_when_the_graph_is_seen_to_be_gone(
+    odd: httpx.Response,
+) -> None:
+    """Something in between that answers a delete without doing it must not pass."""
+    store = answering({"DELETE": odd})
+    with pytest.raises(StoreError):
+        store.drop(SCRATCH)
+    assert triples(store.read(SCRATCH)) == triples(some_graph())
+
+
+def test_a_write_that_is_sent_elsewhere_is_not_a_write() -> None:
+    store = answering({"PUT": SENT_ELSEWHERE})
+    with pytest.raises(StoreError):
+        store.write(OTHER, some_graph(OTHER_THING))
+
+
+def test_a_size_that_is_not_a_number_does_not_vouch_for_a_repository() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/size"):
+            return httpx.Response(200, text="<html>not a number</html>")
+        return httpx.Response(404)
+
+    client = httpx.Client(
+        base_url="http://graphdb.test:7200", transport=httpx.MockTransport(answer)
+    )
+    store = GraphDBStore(client, "learning-platform")
+    with pytest.raises(StoreError):
+        store.read(SCRATCH)

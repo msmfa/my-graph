@@ -35,8 +35,8 @@ def _readable(text: str) -> str:
 
 
 def _says_something(text: str) -> str:
-    """Refuse text that is nothing but spaces."""
-    if not text.strip():
+    """Refuse text that is nothing but spaces or characters that do not show."""
+    if not any(ch.isprintable() and not ch.isspace() for ch in text):
         raise ValueError("this is blank")
     return text
 

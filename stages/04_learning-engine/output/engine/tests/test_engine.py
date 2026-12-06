@@ -23,7 +23,7 @@ from engine.app import create_app
 from engine.bandit import Arm
 from engine.config import EngineSettings
 from engine.service import Engine
-from engine.store import GraphStore, InMemoryStore
+from engine.store import GraphStore, InMemoryStore, StoreError
 from engine.tests.conftest import (
     APPROACHES_GRAPH,
     BASE,
@@ -539,6 +539,106 @@ def test_reading_everyone_holds_up_no_ones_answer_and_loses_no_result(
         engine.approach_beliefs(observer),
         {WORKED: Arm(1.0, 1.0), SOCRATIC: Arm(1 + good, 1 + 4 - good)},
     )
+
+
+class FailingStore(InMemoryStore):
+    """Fails once, at a chosen moment, as a store does when the network drops."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_listing = False
+        self.fail_catalog_after_next_write = False
+        self.dropped = False
+        self._armed = False
+
+    def graphs(self, prefix: str) -> list[str]:
+        if self.fail_listing:
+            self.fail_listing = False
+            raise StoreError("the graph store could not be reached")
+        return super().graphs(prefix)
+
+    def write(self, graph: str, data: Graph) -> None:
+        super().write(graph, data)
+        if self.fail_catalog_after_next_write and "/graph/learner/" in graph:
+            self.fail_catalog_after_next_write = False
+            self._armed = True
+
+    def read(self, graph: str) -> Graph:
+        if self._armed and graph == CATALOG_GRAPH:
+            self._armed = False
+            self.dropped = True
+            raise StoreError("the graph store could not be reached")
+        return super().read(graph)
+
+
+def failing_engine(validator: Validator, clock: Clock) -> tuple[FailingStore, Engine]:
+    store = FailingStore()
+    seed(store)
+    engine = Engine(
+        store=store,
+        validator=validator,
+        settings=EngineSettings(),
+        clock=clock,
+        rng=random.Random(5),
+    )
+    return store, engine
+
+
+def test_a_reading_of_everyone_that_fails_is_tried_again_not_left_half_done(
+    validator: Validator, clock: Clock
+) -> None:
+    """With nothing held for longer than a moment, every next step reads afresh.
+
+    A reading that fails must not leave the engine believing one is still
+    under way, or it would go on using what it held before for good.
+    """
+    store = FailingStore()
+    seed(store)
+    engine = Engine(
+        store=store,
+        validator=validator,
+        settings=EngineSettings(similar_learners_cache_seconds=0.0),
+        clock=clock,
+        rng=random.Random(5),
+    )
+    with TestClient(create_app(engine)) as client:
+        others = [taught_socratically(client, went_well=True) for _ in range(6)]
+        observer = new_learner(client, **ADULT)
+        assert not same(engine.approach_beliefs(observer), UNINFORMED)
+        store.fail_listing = True
+        asking = {
+            "kind": "next_step_request",
+            "learner_id": observer,
+            "pack": PACK_SLUG,
+        }
+        assert client.post("/sessions/s/next-step", json=asking).status_code == 503
+        # Two learners go, behind the engine's back: four are left, too few to use.
+        for gone in others[:2]:
+            store.drop(f"{BASE}graph/learner/{gone}")
+        assert same(engine.approach_beliefs(observer), UNINFORMED)
+
+
+def test_an_answer_that_was_saved_is_reported_saved_though_the_store_then_drops(
+    validator: Validator, clock: Clock
+) -> None:
+    """Else the caller would send it again and the learner would have it twice."""
+    store, engine = failing_engine(validator, clock)
+    with TestClient(create_app(engine)) as client:
+        learner_id = new_learner(client, **ADULT)
+        step = next_step(client, learner_id)
+        store.fail_catalog_after_next_write = True
+        answered = client.post(
+            "/events",
+            json=attempt(
+                learner_id, "gradient-recall", decision_id=step["decision_id"]
+            ),
+        )
+        assert store.dropped, "the store never dropped"
+        assert answered.status_code == 200, answered.text
+        graph = learner_graph(store, learner_id)
+        assert len(list(graph.subjects(RDF.type, LP.Attempt))) == 1
+        # What is held about similar learners was dropped, and is read afresh.
+        assert same(engine.approach_beliefs(learner_id), UNINFORMED)
 
 
 # --------------------------------------------------- a pack republished

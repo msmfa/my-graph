@@ -131,7 +131,8 @@ class GraphDBStore:
             ) from failed
         if response.status_code == 404 and missing_ok:
             return response
-        if response.status_code >= 400:
+        if not 200 <= response.status_code < 300:
+            # A redirect is no answer either: the request was not carried out here.
             raise StoreError(f"the graph store answered {response.status_code}")
         return response
 
@@ -179,6 +180,10 @@ class GraphDBStore:
         )
         if response.status_code == 404:
             self._repository_must_be_there()
+        elif len(self.read(graph)) > 0:
+            # Something in between can answer a delete without carrying it out.
+            # A delete is a promise to a learner, so look before saying it is done.
+            raise StoreError("the graph store did not drop the graph")
 
     def _repository_must_be_there(self) -> None:
         """After a 404 for a graph: make sure it is the graph that is missing.
@@ -188,7 +193,9 @@ class GraphDBStore:
         delete look as if it had worked. Asking the repository its size
         tells the two apart: a repository that is not there cannot answer.
         """
-        self._send("GET", "/size")
+        size = self._send("GET", "/size").text.strip()
+        if not size.isascii() or not size.isdigit():
+            raise StoreError("the graph store's answer was not a repository's size")
 
     def graphs(self, prefix: str) -> list[str]:
         response = self._send("GET", "/contexts", headers={"Accept": RESULTS})

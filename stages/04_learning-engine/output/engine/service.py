@@ -15,7 +15,7 @@ import string
 import threading
 import time as monotonic_clock
 from collections import defaultdict
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -37,7 +37,7 @@ from engine.model import (
     Pack,
     Vocabulary,
 )
-from engine.store import GraphStore
+from engine.store import GraphStore, StoreError
 from engine.tracing import trace
 from engine.validation import InvalidGraph, Validator
 
@@ -99,8 +99,10 @@ def why_this_concept(
             "finished yet."
         )
     if reason == "back":
+        # Nothing is said of how secure it looks: belief in it can be high while
+        # it is still unfinished (never applied, or never explained).
         return (
-            f"Going back to {label}, because it does not look secure and later "
+            f"Going back to {label}, because it is not finished yet and later "
             "topics build on it."
         )
     if not builds_on_something:
@@ -111,6 +113,84 @@ def why_this_concept(
     if ready:
         return f"Next is {label}, because you are secure on everything it builds on."
     return f"Next is {label}, because it is the earliest topic that is not yet secure."
+
+
+LEVEL = 0.01
+"""Results no further apart than this are called level, not better or worse."""
+WENT_WELL = 0.5
+"""A result from here up is said to have gone well."""
+
+
+def why_this_approach(
+    chosen: str,
+    *,
+    allowed: int,
+    left_out: bool,
+    went: Mapping[str, float],
+    theirs: Mapping[str, float],
+    context: str,
+    usual: bool,
+) -> str:
+    """Why this approach, said only from what has really happened.
+
+    ``went`` is how each approach has gone for this learner in this context
+    (the first step on a topic and the later ones are judged apart), from 0
+    to 1; ``theirs`` the same for learners like them. ``allowed`` is how
+    many approaches were open to the chooser, ``left_out`` whether any were
+    ruled out, and ``usual`` whether the chosen one is the default.
+
+    "Best" and "better" are said only of a clear lead, and "worked" or
+    "gone well" only of a result that was good.
+    """
+    if allowed == 1:
+        if left_out:
+            return "it is the only approach left once the others are left out"
+        return "it is the only approach there is for now"
+    if chosen in went and len(went) > 1:
+        mine = went[chosen]
+        rest = max(value for name, value in went.items() if name != chosen)
+        if mine > rest + LEVEL:
+            if mine >= WENT_WELL:
+                return "of the approaches tried with you, it has worked best for you so far"
+            return (
+                "none of the approaches tried with you has gone well yet, and this "
+                "one has gone least badly"
+            )
+        if mine < rest - LEVEL:
+            return (
+                "we are checking it once more against the approach that has gone "
+                "better for you"
+            )
+        if mine >= WENT_WELL:
+            return "it has gone as well for you as any approach tried so far"
+        return (
+            "none of the approaches tried with you has gone well yet, and one more "
+            "try of this one will help tell them apart"
+        )
+    if chosen in went:
+        if went[chosen] >= WENT_WELL:
+            return "it has gone well for you so far"
+        return (
+            "it has not gone well so far, and one more try will show whether "
+            "that was chance"
+        )
+    if went:
+        return (
+            "we are finding out whether it suits you better than what has been "
+            "tried so far"
+        )
+    if (
+        chosen in theirs
+        and theirs[chosen] >= WENT_WELL
+        and theirs[chosen] >= max(theirs.values()) - LEVEL
+    ):
+        return "it has worked well for learners like you"
+    unknown = "we do not yet know what suits you"
+    if context == "later":
+        unknown += " once a topic is under way"
+    if usual:
+        return f"{unknown}, and this is our usual starting point"
+    return f"{unknown}, and trying this one will help us find out"
 
 
 @dataclass
@@ -244,7 +324,14 @@ class Engine:
                 "that would break the data model's rules (" + ", ".join(checks) + ")"
             ) from refused
         self._store.write(self._v.learner_graph(learner_id), graph)
-        self._remember(self._records(learner_id, graph))
+        try:
+            self._remember(self._records(learner_id, graph))
+        except StoreError:
+            # The change is saved. Working out what it adds to similar learners'
+            # results reads the store again; if that fails, drop what is held
+            # (it is read afresh when next needed) and report the save as done,
+            # or the caller would send the change a second time.
+            self.forget_similar_learners()
 
     def _label(self, concept: str) -> str:
         slug = self._v.slug_of(concept, "concept")
@@ -579,7 +666,7 @@ class Engine:
 
         An accommodation outranks a preference, and "leave this out" outranks
         "I would rather". The order matters only when no approach fits
-        everything: then the last gives way first.
+        everything: then the weightier wishes are kept first.
         """
         preferences = self._preferences(records)
         wishes: list[_Wish] = []
@@ -625,32 +712,40 @@ class Engine:
     ) -> tuple[list[str], list[str]]:
         """The approaches that fit this learner, and what the learner is told.
 
-        When no approach fits everything on the profile, the least weighty
-        wish is set aside, then the next, until something fits; the learner
-        is told which gave way.
+        Wishes are taken in order of weight, and each is kept if some
+        approach still fits it together with those already kept. One that
+        cannot be kept is set aside, and the learner is told which.
         """
-        wishes = self._wishes(records)
-        aside: list[str] = []
-        while True:
-            allowed = [
+
+        def fitting(wishes: list[_Wish]) -> list[str]:
+            return [
                 iri
                 for iri, info in sorted(approaches.items())
                 if not any(wish.rules_out(info) for wish in wishes)
             ]
-            if allowed:
-                break
-            aside.append(wishes.pop().set_aside)
+
+        kept: list[_Wish] = []
+        aside: list[str] = []
+        for wish in self._wishes(records):
+            if fitting([*kept, wish]):
+                kept.append(wish)
+            else:
+                aside.append(wish.set_aside)
         notes = [
             wish.left_out
-            for wish in wishes
+            for wish in kept
             if any(wish.rules_out(info) for info in approaches.values())
         ]
-        notes += [
-            f"No approach fits everything on your profile, so {what} is set aside "
-            "for now."
-            for what in aside
-        ]
-        return allowed, notes
+        if aside:
+            what = " and ".join(
+                [", ".join(aside[:-1]), aside[-1]] if aside[1:] else aside
+            )
+            verb = "are" if aside[1:] else "is"
+            notes.append(
+                f"No approach fits everything on your profile, so {what} {verb} set "
+                "aside for now."
+            )
+        return fitting(kept), notes
 
     def _concepts_of(
         self, question: str, packs: dict[str, Pack | None]
@@ -738,8 +833,8 @@ class Engine:
 
         Held in memory and kept in step by ``_remember`` and ``_forget``. Once
         a minute it is also read afresh from the store. That reading takes
-        long with many learners, so it holds no lock that a write needs: an
-        answer is never kept waiting by it. What is saved or deleted in the
+        long with many learners, so it holds no lock that another learner's
+        request needs: only the learner whose next step set it off waits. What is saved or deleted in the
         meantime is noted and put right before the fresh reading is used, so
         a learner deleted while everyone is being read is still forgotten.
         While one request reads afresh, others in the band use what is held.
@@ -852,13 +947,16 @@ class Engine:
                     ),
                 )
 
+            # The second list is a safeguard: as the rules stand, some concept is
+            # open whenever any is unfinished, so it is never reached.
             candidates = self._open(records, pack) or [
                 c for c in pack.concepts.concepts if not self._secure(records, c)
             ]
             if not candidates:
-                return schemas.PackComplete(
-                    why="You have finished every topic in this pack. Reviews will keep them fresh."
-                )
+                why = "You have finished every topic in this pack."
+                if any(concept in records.memory for concept in pack.concepts.concepts):
+                    why += " Reviews will keep them fresh."
+                return schemas.PackComplete(why=why)
             taught = self._taught_at(records, pack)
             in_progress = [c for c in candidates if c in taught]
             if in_progress:
@@ -992,7 +1090,7 @@ class Engine:
                 else "You have not answered anything in a lesson on it yet, so we "
                 "begin by teaching it."
             ),
-            "practise": "Practice is pitched so that you get about three in four right.",
+            "practise": "Practice is pitched as near as we can to three in four right.",
             "explain": "You can do it; the next step is to explain why it works.",
         }[activity]
 
@@ -1021,53 +1119,17 @@ class Engine:
         context: str,
         some_left_out: bool,
     ) -> str:
-        """Why this approach, said only from what has really happened.
-
-        ``own`` holds the learner's results in this context only: the first
-        step on a topic and the later ones are judged apart, and the words
-        say so. ``similar`` holds the results of learners like them, and an
-        approach is said to have worked for those learners only if it was
-        tried with them and went at least as well as any other.
-        """
-        went = self._went(own)
-        if len(arms) == 1:
-            if some_left_out:
-                return "it is the only approach left once the others are left out"
-            return "it is the only approach there is for now"
-        if choice.approach in went:
-            mine = went[choice.approach]
-            if len(went) > 1 and mine >= max(went.values()):
-                return "of the approaches tried with you, it has worked best for you so far"
-            if len(went) > 1:
-                return (
-                    "we are checking it once more against the approach that has gone "
-                    "better for you"
-                )
-            if mine >= 0.5:
-                return "it has gone well for you so far"
-            return (
-                "it has not gone well so far, and one more try will show whether "
-                "that was chance"
-            )
-        if went:
-            return (
-                "we are finding out whether it suits you better than what has been "
-                "tried so far"
-            )
-        theirs = self._went(similar)
-        if (
-            choice.approach in theirs
-            and theirs[choice.approach] >= 0.5
-            and theirs[choice.approach] >= max(theirs.values())
-        ):
-            return "it has worked well for learners like you"
+        """Why this approach: see ``why_this_approach``."""
         usual = self._v.base + "approach/" + self._settings.default_approach
-        unknown = "we do not yet know what suits you"
-        if context == "later":
-            unknown += " once a topic is under way"
-        if choice.approach == usual:
-            return f"{unknown}, and this is our usual starting point"
-        return f"{unknown}, and trying this one will help us find out"
+        return why_this_approach(
+            choice.approach,
+            allowed=len(arms),
+            left_out=some_left_out,
+            went=self._went(own),
+            theirs=self._went(similar),
+            context=context,
+            usual=choice.approach == usual,
+        )
 
     # --------------------------------------------------------------- events
 

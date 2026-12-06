@@ -27,7 +27,7 @@ It builds the subject-agnostic engine behind the spec's REST API (`stages/01_spe
 
 From the workspace root:
 
-- `uv run pytest stages/04_learning-engine/output/engine`: 442 passed (about three minutes).
+- `uv run pytest stages/04_learning-engine/output/engine`: 470 passed (about three minutes).
 - `uv run pyright stages/04_learning-engine/output`: 0 errors.
 - `uv run ruff check stages/04_learning-engine/output`: clean.
 - The simulation behind the report: see the end of `simulation-report.md`.
@@ -71,6 +71,17 @@ The reviewer confirmed the 12 findings of the first round as fixed or disclosed,
 - **A wrong repository name looked like "no such learner".** The first round read a 404 for a graph as an empty graph. A misspelled repository also answers 404, so an existing learner would have been reported missing and a delete would have seemed to work. After a 404 the adapter now asks the repository for its size, which a repository that is not there cannot answer, and reports the store as unavailable. Whether GraphDB answers this way is still unverified.
 - **The simulation's lessons are simpler than the engine's.** Disclosed in the report: one decision per lesson there, several per lesson in the engine.
 - Smaller: a fault inside the engine no longer reaches the web server's log with its message (which could name a learner); only the kind of fault and the place in the code are logged. Text that is only spaces is refused by field name. The API description now carries the 405 answer and the limits on an answer's time. The test that the check refuses writes now tries every kind of write.
+
+## The third adversarial review, and what changed
+
+The reviewer confirmed the second round's fixes to the cache, the store and the simulation notes (a stress run with saves and deletes landing during a rebuild, about 3,800 fuzzed requests with no fault, every number in the report matched), found no blocker, and found 3 faults, all in what the learner is told.
+
+- **"Going back … it does not look secure"** was said to a learner the engine counted as secure, because a topic can be secure and still unfinished. The sentence now says only that it is not finished.
+- **A wish was named as set aside when it was in fact kept.** Wishes were dropped from the least weighty upward until something fitted, so one that was never in the way could be dropped too. Each wish is now kept if some approach fits it with the weightier ones already kept, and only those that cannot be kept are named, in one sentence.
+- **"Worked best" and "gone better" were said of level results**, down to a rounding difference in the sums, and "worked best" of results that were all poor. The sentence is now a small function (`why_this_approach`) tested branch by branch: "best" and "better" need a clear lead, and "worked" needs a result that was good.
+- Smaller: a delete is reported done only after the graph is seen to be gone, and a redirect or a non-number where a size should be is a store failure; "Reviews will keep them fresh" is said only to a learner who has reviews; practice is "pitched as near as we can to three in four right"; text made only of characters that do not show is refused; a saved answer is reported saved even if the store drops straight after. A write (PUT) answered with a proxy's page of status 200 would still be taken as done; reading back after every write was judged too dear.
+
+Three reviews running have found untrue sentences in the why. The lesson taken: each sentence is now produced by a small pure function with a test for every branch, instead of being reached only through states built over the API.
 
 One slip in the second round: the wording for "the only approach left" was changed in the code a moment before its test was (a script that was to edit the test first stopped on an error, and the next step ran anyway). The test was put right straight after and passes; it was not seen to fail first.
 
