@@ -1,0 +1,27 @@
+# no-mistakes gate settings (https://kunchenguid.github.io/no-mistakes/reference/repo-config/)
+# Read from the main branch only. Setup: setup/no-mistakes.md
+
+# The gate's reviewer is Claude: claude-opus-5-5 at xhigh effort, set in ~/.no-mistakes/config.yaml
+# (agent_config is global-only). The builder, outside the gate, is claude-fable-5-2 at high effort.
+agent: claude
+
+# AGENTS.md routes builders; gate agents must not take that role.
+disable_project_settings: true
+
+# No CI workflow yet. Remove when one is added.
+no_ci: true
+
+review:
+  path_instructions:
+    - path: "stages/02_data-model/**"
+      instructions: |
+        Judge the change against stages/02_data-model/CONTEXT.md and output/handoff.md. Tests must have been written before the model and must exercise the fixtures, not grep the Turtle files.
+    - path: "stages/03_content-pipeline/**"
+      instructions: |
+        Judge the change against stages/03_content-pipeline/CONTEXT.md and output/handoff.md. Nothing may reach a pack graph without a review decision; every maths item must pass SymPy.
+    - path: "stages/04_learning-engine/**"
+      instructions: |
+        Judge the change against stages/04_learning-engine/CONTEXT.md and output/handoff.md. The engine must stay subject-agnostic; every decision must store a plain-English "why".
+    - path: "stages/05_app/**"
+      instructions: |
+        Judge the change against stages/05_app/CONTEXT.md and output/handoff.md. No maths reaches the learner unchecked; the tutor never hands over answers to graded work.

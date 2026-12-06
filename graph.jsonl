@@ -1,0 +1,94 @@
+{"root": "."}
+{"node": "AGENTS.md", "type": "", "title": "Adaptive learning platform", "description": "", "tags": ""}
+{"node": "CLAUDE.md", "type": "", "title": "CLAUDE", "description": "", "tags": ""}
+{"node": "CONTEXT.md", "type": "pipeline", "title": "Adaptive learning platform - the build", "description": "", "tags": ""}
+{"node": "_memory/MEMORY.md", "type": "", "title": "Memory", "description": "", "tags": ""}
+{"node": "_shared/conventions.md", "type": "factory", "title": "Build conventions", "description": "", "tags": ""}
+{"node": "_shared/working-method.md", "type": "factory", "title": "Working method", "description": "", "tags": ""}
+{"node": "packs/_index.md", "type": "", "title": "Packs", "description": "", "tags": ""}
+{"node": "packs/a-level-maths-y12-differentiation/CONTEXT.md", "type": "pack", "title": "A level Maths Y12 - differentiation", "description": "the launch pack - Year 12 differentiation, about 50 to 100 concepts", "tags": ""}
+{"node": "setup/no-mistakes.md", "type": "", "title": "Setup - the no-mistakes gate", "description": "", "tags": ""}
+{"node": "stages/01_spec/CONTEXT.md", "type": "stage", "title": "01_spec - snapshot the spec into sections", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/architecture.md", "type": "spec", "title": "Architecture", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/check.md", "type": "", "title": "check", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/content-pipeline.md", "type": "spec", "title": "Knowledge map and content pipeline", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/data-model.md", "type": "spec", "title": "Data model", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/engine-api.md", "type": "spec", "title": "Engine API", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/glossary.md", "type": "spec", "title": "Glossary", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/learning-approach.md", "type": "spec", "title": "Learning approach", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/privacy.md", "type": "spec", "title": "Privacy, safety and hosting", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/product.md", "type": "spec", "title": "Product", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/risks.md", "type": "spec", "title": "Open questions and risks", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/summary.md", "type": "spec", "title": "Summary", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/tutor.md", "type": "spec", "title": "AI tutor and evaluation", "description": "", "tags": ""}
+{"node": "stages/01_spec/output/validation.md", "type": "spec", "title": "Validation plan", "description": "", "tags": ""}
+{"node": "stages/02_data-model/CONTEXT.md", "type": "stage", "title": "02_data-model - ontology, shapes, named graphs", "description": "", "tags": ""}
+{"node": "stages/02_data-model/notes-from-setup.md", "type": "", "title": "02_data-model - notes from the setup session", "description": "", "tags": ""}
+{"node": "stages/03_content-pipeline/CONTEXT.md", "type": "stage", "title": "03_content-pipeline - draft, check, review, publish", "description": "", "tags": ""}
+{"node": "stages/04_learning-engine/CONTEXT.md", "type": "stage", "title": "04_learning-engine - the engine behind the API", "description": "", "tags": ""}
+{"node": "stages/05_app/CONTEXT.md", "type": "stage", "title": "05_app - server, tutor and web app", "description": "", "tags": ""}
+{"edge": ["AGENTS.md", "packs/_index.md"]}
+{"edge": ["AGENTS.md", "_shared/working-method.md"]}
+{"edge": ["AGENTS.md", "_shared/conventions.md"]}
+{"edge": ["AGENTS.md", "_memory/MEMORY.md"]}
+{"edge": ["AGENTS.md", "setup/no-mistakes.md"]}
+{"edge": ["AGENTS.md", "stages/01_spec/CONTEXT.md"]}
+{"edge": ["AGENTS.md", "stages/03_content-pipeline/CONTEXT.md"]}
+{"edge": ["AGENTS.md", "CONTEXT.md"]}
+{"edge": ["CLAUDE.md", "AGENTS.md"]}
+{"edge": ["CONTEXT.md", "stages/01_spec/CONTEXT.md"]}
+{"edge": ["CONTEXT.md", "stages/02_data-model/CONTEXT.md"]}
+{"edge": ["CONTEXT.md", "stages/03_content-pipeline/CONTEXT.md"]}
+{"edge": ["CONTEXT.md", "stages/04_learning-engine/CONTEXT.md"]}
+{"edge": ["CONTEXT.md", "stages/05_app/CONTEXT.md"]}
+{"edge": ["CONTEXT.md", "_shared/conventions.md"]}
+{"edge": ["_memory/MEMORY.md", "_shared/working-method.md"]}
+{"edge": ["_shared/conventions.md", "stages/01_spec/output/summary.md"]}
+{"edge": ["_shared/conventions.md", "_shared/working-method.md"]}
+{"edge": ["_shared/working-method.md", "setup/no-mistakes.md"]}
+{"edge": ["_shared/working-method.md", "_memory/MEMORY.md"]}
+{"edge": ["packs/_index.md", "packs/a-level-maths-y12-differentiation/CONTEXT.md"]}
+{"edge": ["packs/a-level-maths-y12-differentiation/CONTEXT.md", "stages/03_content-pipeline/CONTEXT.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/summary.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/product.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/learning-approach.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/content-pipeline.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/architecture.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/data-model.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/engine-api.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/tutor.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/privacy.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/validation.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/risks.md"]}
+{"edge": ["stages/01_spec/CONTEXT.md", "stages/01_spec/output/glossary.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "stages/01_spec/CONTEXT.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "stages/01_spec/output/data-model.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "stages/01_spec/output/content-pipeline.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "stages/01_spec/output/learning-approach.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "stages/01_spec/output/privacy.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "_shared/working-method.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "_shared/conventions.md"]}
+{"edge": ["stages/02_data-model/CONTEXT.md", "_memory/MEMORY.md"]}
+{"edge": ["stages/03_content-pipeline/CONTEXT.md", "stages/02_data-model/CONTEXT.md"]}
+{"edge": ["stages/03_content-pipeline/CONTEXT.md", "packs/a-level-maths-y12-differentiation/CONTEXT.md"]}
+{"edge": ["stages/03_content-pipeline/CONTEXT.md", "stages/01_spec/output/content-pipeline.md"]}
+{"edge": ["stages/03_content-pipeline/CONTEXT.md", "stages/01_spec/output/architecture.md"]}
+{"edge": ["stages/03_content-pipeline/CONTEXT.md", "_shared/working-method.md"]}
+{"edge": ["stages/03_content-pipeline/CONTEXT.md", "_shared/conventions.md"]}
+{"edge": ["stages/03_content-pipeline/CONTEXT.md", "_memory/MEMORY.md"]}
+{"edge": ["stages/04_learning-engine/CONTEXT.md", "stages/02_data-model/CONTEXT.md"]}
+{"edge": ["stages/04_learning-engine/CONTEXT.md", "stages/01_spec/output/learning-approach.md"]}
+{"edge": ["stages/04_learning-engine/CONTEXT.md", "stages/01_spec/output/engine-api.md"]}
+{"edge": ["stages/04_learning-engine/CONTEXT.md", "stages/01_spec/output/risks.md"]}
+{"edge": ["stages/04_learning-engine/CONTEXT.md", "_shared/working-method.md"]}
+{"edge": ["stages/04_learning-engine/CONTEXT.md", "_shared/conventions.md"]}
+{"edge": ["stages/04_learning-engine/CONTEXT.md", "_memory/MEMORY.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "stages/03_content-pipeline/CONTEXT.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "stages/04_learning-engine/CONTEXT.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "stages/01_spec/output/product.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "stages/01_spec/output/architecture.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "stages/01_spec/output/tutor.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "stages/01_spec/output/privacy.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "_shared/working-method.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "_shared/conventions.md"]}
+{"edge": ["stages/05_app/CONTEXT.md", "_memory/MEMORY.md"]}

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OKF Bundle Viewer</title>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: #0f172a;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+.title strong { font-size: 16px; margin-right: 8px; }
+.muted { color: #64748b; font-size: 12px; }
+.controls { display: flex; gap: 8px; }
+.controls input, .controls select, .controls button {
+  font-size: 13px;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+}
+.controls input { width: 220px; }
+.controls button { cursor: pointer; background: #f1f5f9; }
+.controls button:hover { background: #e2e8f0; }
+
+main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+#graph {
+  flex: 1 1 60%;
+  background: #fff;
+  border-right: 1px solid #e2e8f0;
+  min-width: 0;
+  position: relative;
+}
+#detail {
+  flex: 0 0 40%;
+  overflow-y: auto;
+  padding: 18px 22px;
+  background: #fff;
+}
+#detail-empty {
+  text-align: center;
+  margin-top: 40px;
+}
+
+.detail-header { margin-bottom: 12px; }
+.detail-header h1 {
+  font-size: 18px;
+  margin: 4px 0 2px;
+  font-weight: 600;
+}
+.type-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+dl.frontmatter {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  row-gap: 4px;
+  column-gap: 12px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+dl.frontmatter dt {
+  color: #64748b;
+  font-weight: 500;
+}
+dl.frontmatter dd { margin: 0; }
+dl.frontmatter a { color: #2563eb; word-break: break-all; }
+
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 4px 2px 0;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+}
+
+hr { border: none; border-top: 1px solid #e2e8f0; margin: 14px 0; }
+
+#detail-body { font-size: 13px; line-height: 1.55; }
+#detail-body h1 {
+  font-size: 16px; margin: 18px 0 6px;
+  padding-bottom: 4px; border-bottom: 1px solid #e2e8f0;
+}
+#detail-body h2 { font-size: 14px; margin: 14px 0 4px; }
+#detail-body h3 { font-size: 13px; margin: 12px 0 4px; }
+#detail-body p { margin: 6px 0; }
+#detail-body code {
+  background: #f1f5f9;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+}
+#detail-body pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 12px;
+}
+#detail-body pre code { background: transparent; color: inherit; padding: 0; }
+#detail-body ul, #detail-body ol { padding-left: 22px; margin: 6px 0; }
+#detail-body li { margin: 2px 0; }
+#detail-body table { border-collapse: collapse; margin: 8px 0; }
+#detail-body th, #detail-body td {
+  border: 1px solid #e2e8f0; padding: 4px 8px; font-size: 12px;
+}
+#detail-body a.internal { color: #2563eb; cursor: pointer; }
+#detail-body a.external { color: #2563eb; }
+
+#detail-backlinks { margin-top: 18px; }
+#detail-backlinks h2 { font-size: 13px; color: #64748b; margin-bottom: 6px; }
+#detail-backlinks ul { padding-left: 18px; }
+#detail-backlinks a { color: #2563eb; cursor: pointer; }
+
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <strong id="bundle-name"></strong>
+    <span class="muted">markdown graph</span>
+  </div>
+  <div class="controls">
+    <input id="search" type="search" placeholder="Search title / id / tag">
+    <select id="filter-type">
+      <option value="">All types</option>
+    </select>
+    <select id="layout">
+      <option value="cose">cose (force)</option>
+      <option value="concentric">concentric</option>
+      <option value="breadthfirst">breadth-first</option>
+      <option value="circle">circle</option>
+      <option value="grid">grid</option>
+    </select>
+    <button id="reset">Reset view</button>
+  </div>
+</header>
+
+<main>
+  <section id="graph"></section>
+  <section id="detail">
+    <div id="detail-empty" class="muted">Click a node to see its details.</div>
+    <article id="detail-content" hidden>
+      <header class="detail-header">
+        <span class="type-chip" id="detail-type"></span>
+        <h1 id="detail-title"></h1>
+        <div class="muted" id="detail-id"></div>
+      </header>
+      <dl class="frontmatter">
+        <dt>Description</dt><dd id="detail-description"></dd>
+        <dt>Resource</dt><dd id="detail-resource"></dd>
+        <dt>Tags</dt><dd id="detail-tags"></dd>
+      </dl>
+      <hr>
+      <div id="detail-body"></div>
+      <section id="detail-backlinks" hidden>
+        <h2>Cited by</h2>
+        <ul id="backlinks-list"></ul>
+      </section>
+    </article>
+  </section>
+</main>
+
+<script>
+window.BUNDLE_NAME = "Adaptive learning platform";
+window.BUNDLE = {"nodes": [{"data": {"id": "stages/01_spec/output/architecture", "label": "Architecture", "type": "spec", "description": "", "tags": [], "size": 28, "resource": "stages/01_spec/output/architecture.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/content-pipeline", "label": "Knowledge map and content pipeline", "type": "spec", "description": "", "tags": [], "size": 28, "resource": "stages/01_spec/output/content-pipeline.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/data-model", "label": "Data model", "type": "spec", "description": "", "tags": [], "size": 26, "resource": "stages/01_spec/output/data-model.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/engine-api", "label": "Engine API", "type": "spec", "description": "", "tags": [], "size": 26, "resource": "stages/01_spec/output/engine-api.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/glossary", "label": "Glossary", "type": "spec", "description": "", "tags": [], "size": 23, "resource": "stages/01_spec/output/glossary.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/learning-approach", "label": "Learning approach", "type": "spec", "description": "", "tags": [], "size": 28, "resource": "stages/01_spec/output/learning-approach.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/privacy", "label": "Privacy, safety and hosting", "type": "spec", "description": "", "tags": [], "size": 28, "resource": "stages/01_spec/output/privacy.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/product", "label": "Product", "type": "spec", "description": "", "tags": [], "size": 26, "resource": "stages/01_spec/output/product.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/risks", "label": "Open questions and risks", "type": "spec", "description": "", "tags": [], "size": 26, "resource": "stages/01_spec/output/risks.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/summary", "label": "Summary", "type": "spec", "description": "", "tags": [], "size": 26, "resource": "stages/01_spec/output/summary.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/tutor", "label": "AI tutor and evaluation", "type": "spec", "description": "", "tags": [], "size": 26, "resource": "stages/01_spec/output/tutor.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/output/validation", "label": "Validation plan", "type": "spec", "description": "", "tags": [], "size": 23, "resource": "stages/01_spec/output/validation.md", "color": "#1d4ed8"}}, {"data": {"id": "stages/01_spec/CONTEXT", "label": "01_spec - snapshot the spec into sections", "type": "stage", "description": "", "tags": [], "size": 42, "resource": "stages/01_spec/CONTEXT.md", "color": "#15803d"}}, {"data": {"id": "stages/02_data-model/CONTEXT", "label": "02_data-model - ontology, shapes, named graphs", "type": "stage", "description": "", "tags": [], "size": 39, "resource": "stages/02_data-model/CONTEXT.md", "color": "#15803d"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT", "label": "03_content-pipeline - draft, check, review, publish", "type": "stage", "description": "", "tags": [], "size": 38, "resource": "stages/03_content-pipeline/CONTEXT.md", "color": "#15803d"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT", "label": "04_learning-engine - the engine behind the API", "type": "stage", "description": "", "tags": [], "size": 37, "resource": "stages/04_learning-engine/CONTEXT.md", "color": "#15803d"}}, {"data": {"id": "stages/05_app/CONTEXT", "label": "05_app - server, tutor and web app", "type": "stage", "description": "", "tags": [], "size": 38, "resource": "stages/05_app/CONTEXT.md", "color": "#15803d"}}, {"data": {"id": "_memory/MEMORY", "label": "Memory", "type": "untyped", "description": "", "tags": [], "size": 33, "resource": "_memory/MEMORY.md", "color": "#c2410c"}}, {"data": {"id": "setup/no-mistakes", "label": "Setup - the no-mistakes gate", "type": "untyped", "description": "", "tags": [], "size": 23, "resource": "setup/no-mistakes.md", "color": "#c2410c"}}, {"data": {"id": "stages/01_spec/output/check", "label": "check", "type": "untyped", "description": "", "tags": [], "size": 16, "resource": "stages/01_spec/output/check.md", "color": "#c2410c"}}, {"data": {"id": "stages/02_data-model/notes-from-setup", "label": "02_data-model - notes from the setup session", "type": "untyped", "description": "", "tags": [], "size": 16, "resource": "stages/02_data-model/notes-from-setup.md", "color": "#c2410c"}}, {"data": {"id": "_shared/conventions", "label": "Build conventions", "type": "factory", "description": "", "tags": [], "size": 34, "resource": "_shared/conventions.md", "color": "#7e22ce"}}, {"data": {"id": "_shared/working-method", "label": "Working method", "type": "factory", "description": "", "tags": [], "size": 36, "resource": "_shared/working-method.md", "color": "#7e22ce"}}, {"data": {"id": "packs/a-level-maths-y12-differentiation/CONTEXT", "label": "A level Maths Y12 - differentiation", "type": "pack", "description": "the launch pack - Year 12 differentiation, about 50 to 100 concepts", "tags": [], "size": 26, "resource": "packs/a-level-maths-y12-differentiation/CONTEXT.md", "color": "#b45309"}}, {"data": {"id": "CONTEXT", "label": "Adaptive learning platform - the build", "type": "pipeline", "description": "", "tags": [], "size": 33, "resource": "CONTEXT.md", "color": "#0e7490"}}], "bodies": {"CONTEXT": "# Adaptive learning platform - the build\n\nThe flow: freeze the spec, model the graph, fill it with reviewed content, build the engine that reads it, then the app learners use.\n\n| Stage | Job | Check |\n|---|---|---|\n| [01_spec](/stages/01_spec/CONTEXT.md) | snapshot the spec into sections | Michael reads it |\n| [02_data-model](/stages/02_data-model/CONTEXT.md) | ontology, shapes, named graphs, queries | Michael signs off the model |\n| [03_content-pipeline](/stages/03_content-pipeline/CONTEXT.md) | draft, check, review, publish a pack | a maths teacher reviews the first pack |\n| [04_learning-engine](/stages/04_learning-engine/CONTEXT.md) | Python engine behind the REST API | tests and learner simulation pass |\n| [05_app](/stages/05_app/CONTEXT.md) | TS server, tutor, React app | Michael does one full session |\n\nEach stage's own `CONTEXT.md` holds its inputs, process, outputs and check. 04 needs only 02 (it tests on 02's fixtures), so 03 and 04 can run side by side once 02 passes; 05 needs both.\n\n- Factory (stable, every run): `stages/01_spec/output/` (the spec) and [`_shared/conventions.md`](/_shared/conventions.md).\n- Product (new each run): each later stage's `output/`, and each pack's folder under `packs/`.\n- Source of truth: the spec doc, https://claude.ai/artifact/Y36CcxEni92gtKirKP9tAZ. The files in `01_spec/output/` are a snapshot of it; a decision changes in the doc first.\n\nStatus is whatever exists: a stage is complete when its `output/` holds its artifacts and `output/check.md` starts with `pass`. The `.gitkeep` that holds an empty `output/` does not count.\n\nCode lives in each stage's `output/` until it moves to a git repository; when it does, the stage's Outputs list names the repository path instead.\n", "_memory/MEMORY": "# Memory\n\nWhat earlier build sessions learned that the files don't already record: one line per note: a link to the note, then a one-line hook. Read this before starting work; write to it before compacting (see [working method](/_shared/working-method.md)).\n\n(No notes yet.)\n", "_shared/conventions": "# Build conventions\n\nThe rules every build stage follows. Product and design decisions live in the spec ([01_spec/output](/stages/01_spec/output/summary.md)), not here.\n\n## Code\n\n- **Python** (engine, content pipeline): 3.12+, `uv` for environments, Pydantic v2, FastAPI, `ruff` and `pytest`. Type hints everywhere.\n- **TypeScript** (server, web): strict mode, `pnpm` workspaces, `vitest`. No `any` at a module boundary.\n- **Typed boundaries.** Every payload crossing a process boundary is a tagged union with a `kind` field. TS types for the engine are generated from its `openapi.json`, never written by hand.\n- **Swappable parts.** The graph store, the language model, the maths renderer and the map view each sit behind an interface with one implementation today.\n- **Tests sit beside the code** and run from the workspace root with one command, written in the stage's Process. Tests come before code: see [working method](/_shared/working-method.md).\n- **Typecheck** is part of green: `pyright` for Python, `tsc --noEmit` for TypeScript. End-to-end web tests use Playwright.\n\n## Data and secrets\n\n- Learner data only ever goes into that learner's named graph; fixtures and tests use made-up pseudonymous learners.\n- Secrets (Claude API key, GraphDB credentials) come from environment variables; a `.env.example` lists them. Never commit a real one.\n- The Claude model id comes from configuration, so the tutor and the drafting step can move to a newer model without code changes. Check the current model list before choosing a default.\n\n## Writing\n\n- Plain English in anything a learner reads, including every \"why\".\n- No timelines or schedules in any file in this workspace.\n\n## Checks\n\nA stage's check writes `output/check.md`; its first line is `pass` or `fail: <why>`. A fail stops the build at that stage.\n", "_shared/working-method": "# Working method\n\nHow every build stage (02 to 05) gets its work done. Each stage's contract says *what* to build and which tests come first; this file says *how*. Adapted from Jason Ku's AGENTS.md snippets.\n\n## TDD is mandatory\n\nEvery change follows **failing test first, then implement, then verify**:\n1. Write the tests that capture the behaviour the contract asks for, run them and watch them **fail** (red). Each contract's \"Tests first\" list names the ones to start from.\n2. Write the least code that makes them pass.\n3. Run the stage's whole test suite and the typecheck, and confirm both are green.\n\nNo implementation before a failing test exists. To fix a bug, first reproduce it with a failing test. For data (02) the tests are fixtures and the checks that must accept or reject them. For prompts (05) the tests are eval cases, written before the prompt.\n\n## Verify before claiming \"done\"\n\nNever report something as working without running it. \"Done\" means the stage's tests are green, the typecheck is clean, and any flow a person uses has been run end to end (Playwright for web flows). If a test fails or a step was skipped, say so plainly and include the output.\n\n## One worktree per piece of work\n\nThe workspace is a git repository. Start each feature or fix in a new git worktree from the latest main branch, and do all the work there, so that agents working in parallel (for example on 03 and 04) never overwrite each other. Remove the worktree once its work is merged. Never reuse an old one.\n\n## Builders hand off; the no-mistakes gate reviews\n\nEvery change reaches a pull request only through Kun Chen's no-mistakes gate (set up once: [setup](/setup/no-mistakes.md)). Never `git push origin`; the gate pushes and opens the PR.\n\n- **The builder never drives the gate.** When the stage's tests and typecheck are green, the builder commits on its branch and writes `output/handoff.md`, starting with the line `HANDOFF: INTENT`, followed by what changed and why, written for a reviewer who has seen nothing else. Its large transcript is not resumed to drive the gate.\n- **A fresh, small driver agent drives the gate**, one per worktree, on a cheap model with a context of a few thousand tokens. It runs `/no-mistakes` on the committed branch with `handoff.md` as the intent (or `git push no-mistakes <branch>`), watches the run, and answers the gate. This saves tokens: a park, decide and resume round trip costs about 30k tokens on a driver and about 200k on the builder.\n- **Models.** The builder is `claude-fable-5-2` at high effort. The adversarial reviewer inside the gate is `claude-opus-5-5` at xhigh effort, set in `~/.no-mistakes/config.yaml` (see [setup](/setup/no-mistakes.md)). The reviewer's job is to try to break the change: hunt for wrong behaviour, missing tests and broken contract rules, not to approve it. (Jason Ku's cross-provider review, such as Codex reviewing Claude's work, is replaced here by Michael's choice of a different Claude model at a higher effort.)\n- **What the driver does with findings:** lets the gate apply auto-fix findings, approves findings that are information only, and *parks* anything that needs Michael's decision: it quotes the finding word for word in `output/review.md` and ends its task. Once Michael decides, the driver is resumed with his answer. The builder is resumed only for a finding that needs a real code fix.\n- A driver never ends its turn while a gate run is active: its background processes die when the turn ends.\n- The stage's check runs only once the gate has opened the PR with every step green.\n\n## Reporting to Michael\n\nMichael juggles several projects and usually comes back with no memory of the last message. Write every message to him so that it makes sense on its own:\n- Start with two or three plain sentences: what was being worked on, why, and where it stands.\n- Use plain language. No codenames, and no references back like \"the earlier fix\": say what you mean in full.\n- Ask one question at a time, and put everything needed to answer it in the question itself: background, options, trade-offs and your recommendation. If several decisions are waiting, say how many and give only the first.\n- Name the stage, branch and PR.\n- End with the one thing waiting on him, or say that nothing is.\n\n## Before compacting\n\nWatch the context meter. At around 200K tokens, quality starts to slip even on models with a 1M-token window, so compact then: run `/precompact` (the skill in `.claude/skills/precompact/`), wait for it to finish, then run `/compact`. Before compacting, the skill saves anything a later session would otherwise have to work out again (what is half-done, decisions and why they were made, dead ends, commands that finally worked) to [`_memory/`](/_memory/MEMORY.md): one small file per fact, with one line for each in `_memory/MEMORY.md`. Status that lives on disk (`check.md`, pack `status:`) is not copied there.\n", "packs/a-level-maths-y12-differentiation/CONTEXT": "# A level Maths Y12 - differentiation\n\nThe brief for the launch pack. The content pipeline ([03](/stages/03_content-pipeline/CONTEXT.md)) reads it; the pack's files collect here as it moves along.\n\nstatus: `briefed` (this brief written) -> `drafted` (`proposed.ttl` and `check-report.md` exist) -> `published` (`published.ttl` exists and every item was reviewed).\n\n## Learners\nYear 12 students taking A level Maths in the UK, aged 16 to 17, meeting differentiation for the first time.\n\n## Scope\nThe Year 12 (AS) differentiation content: gradients and the derivative from first principles, the power rule, tangents and normals, increasing and decreasing functions, stationary points and their nature, second derivatives, and simple optimisation. About 50 to 100 concepts, plus the prerequisites a learner needs (indices, straight-line graphs, function notation) as concepts the diagnostic can place.\n\nOut: Year 13 differentiation (chain, product and quotient rules, implicit, parametric, trig and exponential derivatives). They can come in a later version of this pack. The spec's Turtle sketch uses the chain rule only as an example of the format.\n\n## Sources\n| Source | Licence | Use |\n|---|---|---|\n| The chosen exam board's A level Maths specification | public document from the board | scope and wording of each concept |\n| Our own worked examples, questions and misconception lists | ours | most of the content |\n| Open-licence textbooks and notes, where they exist | check each licence | extra examples, cited |\n\nNo commercial textbook or past paper content unless we hold a licence for it.\n\n## Checker\nSymPy checks every worked step, answer and distractor.\n\n## Reviewer\nA qualified A level Maths teacher, ideally from the school running the validation study.\n\n## Open choices\n- Exam board: AQA, Edexcel or OCR. The spec says to pick the one the study school uses; until then, draft against the common content all three share.\n", "setup/no-mistakes": "# Setup - the no-mistakes gate\n\nOne-time setup Michael does on his own computer, so every change reaches a pull request only through Kun Chen's no-mistakes gate (https://github.com/kunchenguid/no-mistakes). Agents never install it for him.\n\nThe gate is a local git remote. `git push no-mistakes <branch>` runs review, test, docs, lint, push, PR and CI in a disposable worktree, applies safe fixes, and stops on anything that needs a person. The initial branch reaches GitHub only when every local check is green, and the gate opens the PR.\n\n## Steps\n\n1. **A git repository with a GitHub remote.** The workspace must be a git repository whose `origin` is a GitHub repository, with `main` pushed. The gate reads its settings from `main`.\n2. **Install no-mistakes.** On macOS or Linux:\n   `curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh`\n   (Windows, Go, Nix: see the installation guide at https://kunchenguid.github.io/no-mistakes/start-here/installation/). It also starts a background daemon. Optional: set `NO_MISTAKES_TELEMETRY=0` to turn its telemetry off.\n3. **Set the reviewer model.** The gate's agent is Claude Code (`agent: claude` in `.no-mistakes.yaml`). Model and effort can only be set globally, so add this to `~/.no-mistakes/config.yaml`:\n   ```yaml\n   agent_config:\n     claude:\n       model: claude-opus-5-5\n       effort: xhigh\n   ```\n   The builder (`claude-fable-5-2`, high effort) runs outside the gate, in Claude Code itself.\n4. **Initialise the gate** in the workspace root: `no-mistakes init`. This adds the `no-mistakes` remote and installs the `/no-mistakes` skill for Claude Code and other agents.\n5. **Commit `.no-mistakes.yaml` to `main`** and push it to `origin` once, directly. That is the only direct push; from then on every change goes through the gate. Its `commands` and `agent` only count from `main`.\n6. **Check it works:** `no-mistakes doctor`.\n\nUntil the repository has a CI workflow, `.no-mistakes.yaml` declares `no_ci: true`. Remove that line when CI is added.\n", "stages/01_spec/CONTEXT": "# 01_spec - snapshot the spec into sections\n\nOne job: copy the spec doc into one file per section, so each later stage loads only the sections it needs.\n\n## Inputs\n- Working (this run): the spec doc, https://claude.ai/artifact/Y36CcxEni92gtKirKP9tAZ (a Claude Doc: read it with the Claude Docs tools, or ask Michael for a Markdown export)\n\nDo NOT load: anything else in this workspace. This stage only copies; it decides nothing.\n\n## Process\n1. If the doc cannot be read, stop and say so.\n2. Write each `##` section of the doc to its file below, its `###` headings becoming `##`. Keep wording, tables and code blocks exactly; where the doc has a diagram, leave a one-line note pointing to the doc.\n3. Give each file frontmatter `type: spec`, `source:` (the doc URL), `source_rev:` (the doc's revision) and `snapshot:` (today's date).\n4. If a section is new or renamed, add or rename its file and fix every stage's Inputs list that names it. Run `python -I _tools/links.py` until it reports 0 broken.\n\n## Outputs\nIn `output/`, one file per section:\n- [summary](/stages/01_spec/output/summary.md), [product](/stages/01_spec/output/product.md), [learning-approach](/stages/01_spec/output/learning-approach.md), [content-pipeline](/stages/01_spec/output/content-pipeline.md)\n- [architecture](/stages/01_spec/output/architecture.md), [data-model](/stages/01_spec/output/data-model.md), [engine-api](/stages/01_spec/output/engine-api.md), [tutor](/stages/01_spec/output/tutor.md)\n- [privacy](/stages/01_spec/output/privacy.md), [validation](/stages/01_spec/output/validation.md), [risks](/stages/01_spec/output/risks.md), [glossary](/stages/01_spec/output/glossary.md)\n\n## Check\nMichael skims the section files against the doc and writes `output/check.md`: `pass`, or `fail: <what is missing or wrong>`.\n", "stages/01_spec/output/architecture": "# Architecture\n\nThe system has a thin web app, a TypeScript server that runs sessions and the tutor, a subject-agnostic Python learning engine, and GraphDB holding both the subject maps and each learner's graph.\n\n*(The source doc has a diagram here; open the doc to see it.)*\n\nRequests flow down from the web app to the graph; content flows in from the left only after review. The offline pipeline also uses Claude to draft and SymPy to check, but it never writes to the live graph without a person's approval.\n\n## Stack choices\n\n| Layer | Choice | Why |\n|---|---|---|\n| Front end | Vite + React single-page app; Tauri desktop app later | Fast to build; Tauri reuses the same code for desktop |\n| Rendering | Plug-in registry of typed content blocks (KaTeX is the current maths plugin) | New subjects can add renderers (code, chemistry, diagrams) without touching the core |\n| Front end to server | tRPC | Shared TypeScript types end to end, no hand-written API layer |\n| Server | TypeScript (Node) | Same language as the front end; owns auth, sessions and Claude calls |\n| Server to engine | REST with OpenAPI-generated types; gRPC optional later | Simple, typed, language-neutral |\n| Learning engine | Python, FastAPI, Pydantic | Best ecosystem for BKT, FSRS, bandits and SymPy |\n| Graph store | GraphDB (RDF), free edition to start | Standards-based ontology, named graphs per learner, SPARQL queries |\n| AI | Claude with structured outputs | Typed, checkable replies restricted to known misconceptions |\n| Hosting | Containers on Fly.io or AWS, UK or EU region | Data stays in the UK or EU |\n\nThe core is decoupled: the map view, the maths renderer and the language model each sit behind an interface, so any one can be swapped without changing the others.\n", "stages/01_spec/output/check": "pass\n\nMichael gave the go-ahead to start building on 2026-12-06 (\"ok can we start\"), which signs off this snapshot of the spec doc (revision 13).\n", "stages/01_spec/output/content-pipeline": "# Knowledge map and content pipeline\n\nPeople design the map's structure, AI drafts its contents from cited sources, and nothing reaches a learner until a person has reviewed it and, for maths, SymPy has checked it.\n\nThis mirrors the pattern Michael's employer uses for its own knowledge graph: a human-designed data model, an automated mapper that fills in facts, and provenance (a record of where each fact came from) on everything.\n\n## What a subject pack contains\n\n- **Concepts**, grouped into topics, with **prerequisite** links between them.\n- **Misconceptions** per concept: a fixed, named list (for example, \"applies the power rule to e^x\").\n- **Questions** per concept, tagged by difficulty, by type (recall, apply, transfer, explain) and by which misconceptions each wrong answer reveals.\n- **Teaching materials** per concept for each teaching approach: worked examples, fading steps, contrasting cases, erroneous examples, analogy seeds.\n- **Sources** for every item: the textbook, specification or paper it came from.\n\n## Pipeline\n\nThe pipeline runs offline, separate from the live app.\n\n1. **Gather sources.** Exam board specification, textbooks, past papers, and teacher notes we have rights to use.\n1. **Draft with Claude.** Claude proposes concepts, prerequisite links, misconceptions and questions as a *proposed graph*, using structured outputs that match the data model. Each item cites the source passage it came from.\n1. **Automatic checks.** SymPy (a Python library for symbolic maths) verifies every worked step and answer. Graph checks catch cycles in prerequisites, orphan concepts and questions with no misconception tags. Other subjects get their own checkers (for example, running code for computer science).\n1. **Expert review screen.** A subject expert sees each proposed item beside its source and its check results, and accepts, edits or rejects it.\n1. **Publish.** Accepted items go into the live graph as a new version of the pack, with provenance: who or what drafted it, who reviewed it, when, and from which source.\n\nA learner's report of a mistake (\"this answer is wrong\") goes back into the review queue, linked to the item.\n", "stages/01_spec/output/data-model": "# Data model\n\nThe graph is RDF stored in GraphDB, built on three open vocabularies plus a small set of our own terms. RDF stores every fact as a *triple* (subject, predicate, object), and an *ontology* is the agreed list of classes and relations those triples may use.\n\n## Vocabularies we reuse\n\n- **SKOS** (Simple Knowledge Organization System): concepts, broader and narrower topics, labels and definitions.\n- **PROV-O** (the W3C provenance ontology): who or what created an item, from which source, and when.\n- **xAPI** (Experience API): a standard shape for learning events, \"actor, verb, object\" (for example, \"learner 42 answered question 17\").\n\n## Key classes\n\n| Class | Based on | Holds |\n|---|---|---|\n| `Concept` | `skos:Concept` | Label, definition, topic, subject pack, version |\n| `Misconception` | own term | Name, description, the concept it belongs to |\n| `Question` | own term | Prompt, answer, difficulty, type, misconception tags per wrong answer |\n| `TeachingApproach` | own term | A setting on each adaptation dimension |\n| `TeachingMaterial` | own term | Content blocks for one concept and one approach |\n| `Source` | `prov:Entity` | Citation, licence, passage |\n| `ReviewActivity` | `prov:Activity` | Reviewer, decision, time |\n| `Learner` | `prov:Agent` | Pseudonymous id, age band, stated interests, accommodations |\n| `Attempt` | xAPI statement | Answer, correctness, confidence, hints, time, error type |\n| `MasteryEstimate` | own term | BKT probability per concept, with time and evidence |\n| `MemoryState` | own term | FSRS stability and difficulty per concept, next review date |\n| `Decision` | `prov:Activity` | Chosen approach, alternatives, the plain-English \"why\", reward when known |\n\n## Key relations\n\n- `Concept` **requires** `Concept` (prerequisite; must form no cycles)\n- `Concept` `skos:broader` `Concept` (topic hierarchy)\n- `Misconception` **misconceptionOf** `Concept`\n- `Question` **assesses** `Concept`; each wrong option **reveals** a `Misconception`\n- `TeachingMaterial` **teaches** `Concept` **using** `TeachingApproach`\n- Any content item `prov:wasDerivedFrom` `Source` and `prov:wasGeneratedBy` a drafting or `ReviewActivity`\n- `Attempt` **about** `Question`, **by** `Learner`, **during** `Decision`\n\n## Named graphs\n\nA *named graph* is a labelled bucket of triples inside the same database.\n\n- One named graph per **subject pack version** (public, read-only to learners).\n- One named graph per **learner** holding their attempts, estimates, memory states, decisions and profile corrections. Deleting a learner's data means dropping one graph.\n- A separate graph for **proposed content** waiting for review.\n\nA small sketch in Turtle (a text format for RDF):\n\n```turtle\n:chainRule a :Concept, skos:Concept ;\n    skos:prefLabel \"Chain rule\" ;\n    :requires :powerRule, :compositeFunctions ;\n    prov:wasDerivedFrom :ocrSpecH240 .\n\n:mcChainForgetInner a :Misconception ;\n    :misconceptionOf :chainRule ;\n    skos:definition \"Differentiates the outer function but forgets to multiply by the inner derivative\" .\n```\n", "stages/01_spec/output/engine-api": "# Engine API\n\nThe Python learning engine exposes a small, generic REST API that knows nothing about maths or any one subject. FastAPI publishes an OpenAPI description, from which the TypeScript server's types are generated, so both sides stay in step. Request and response bodies are Pydantic *tagged unions*: each payload carries a `kind` field, so new event or content types can be added without breaking old clients.\n\n| Method and path | Purpose | Returns |\n|---|---|---|\n| `POST /learners` | Create a learner graph with age band, interests and accommodations | Learner id |\n| `GET /learners/{id}/profile` | The learner model in plain terms: mastery, memory, preferences, recent \"why\" notes | Profile |\n| `PATCH /learners/{id}/profile` | Learner corrections (\"I know this\", \"no sport analogies\") | Updated profile |\n| `DELETE /learners/{id}` | Drop the learner's named graph and all derived data | Confirmation |\n| `POST /diagnostic/next` | Next diagnostic question, chosen to reduce uncertainty most | Question id, or done with a placement |\n| `GET /learners/{id}/map` | Mastery and readiness for each concept in a pack | Graph view model |\n| `POST /sessions/{id}/next-step` | Next concept, activity and teaching approach, with the \"why\" | Decision |\n| `POST /events` | Record an attempt, hint, self-explanation grade or confidence rating (xAPI shaped) | Updated estimates |\n| `GET /learners/{id}/reviews/due` | FSRS reviews due now, interleaved | Review queue |\n| `POST /rewards` | Delayed outcome for an earlier decision (recall and transfer result) | Acknowledged |\n| `GET /decisions/{id}` | One decision with alternatives considered and its explanation | Decision record |\n\nThe TypeScript server is the only caller. The browser talks to the TypeScript server through tRPC, which shares types end to end with React. gRPC can replace REST between server and engine later if call volume needs it, and a GraphQL API can be added for outside clients without changing the engine.\n", "stages/01_spec/output/glossary": "# Glossary\n\n| Term | Meaning |\n|---|---|\n| BKT | Bayesian Knowledge Tracing: keeps a probability that a learner knows each skill and updates it after each answer |\n| Contextual bandit | An algorithm that picks one option, sees the result, and learns which option suits which situation |\n| FSRS | Free Spaced Repetition Scheduler: predicts when a memory will fade and schedules a review just before |\n| GraphDB | A database for RDF graphs, queried with SPARQL |\n| Named graph | A labelled bucket of triples inside one database |\n| OpenAPI | A standard description of a REST API, used to generate client code and types |\n| Ontology | The agreed classes and relations a graph may use |\n| Provenance | A record of where a fact came from and who made or checked it |\n| PROV-O | The W3C vocabulary for provenance |\n| RDF | Resource Description Framework: stores facts as triples |\n| SKOS | A W3C vocabulary for concepts, topics and labels |\n| SymPy | A Python library that does algebra and calculus symbolically, used to check maths |\n| Tagged union | A data type with a `kind` field saying which of several shapes it is |\n| Thompson sampling | A way to balance trying new options with using the best known one |\n| tRPC | A way for a TypeScript front end to call a TypeScript server with shared types and no hand-written API layer |\n| Triple | One fact: subject, predicate, object |\n| xAPI | Experience API: a standard format for learning events |\n| ZPD | Zone of proximal development: what a learner can do with help but not yet alone |\n", "stages/01_spec/output/learning-approach": "# Learning approach\n\nThe engine adapts to evidence about each learner's needs, never to a fixed \"type\" of learner, and it optimises for learning that lasts.\n\n## Evidence base\n\nThe teaching moves come from well-replicated learning research:\n\n- **Retrieval practice:** recalling from memory beats re-reading.\n- **Spacing:** reviews spread out over days and weeks beat cramming.\n- **Interleaving:** mixing problem types teaches learners to pick the right method.\n- **Elaboration and self-explanation:** explaining *why* a step works deepens understanding.\n- **Worked examples with fading:** full solutions first, then steps removed one by one as skill grows.\n- **Misconception diagnosis:** wrong answers usually come from a specific wrong idea, which can be named and fixed.\n- **Socratic tutoring:** guiding questions make the learner do the thinking.\n- **Zone of proximal development (ZPD):** teach just beyond what the learner can do alone.\n\nWe do **not** use learning styles (\"visual learner\", \"auditory learner\"); studies show matching teaching to a stated style does not help. Accommodations for ADHD, dyslexia and similar needs are set only by the learner, a parent or a teacher. The engine never infers a condition.\n\n## Signals the engine reads\n\n| Signal | What it tells us |\n|---|---|\n| Error type and misconception | Which wrong idea caused the mistake, from a fixed list per concept |\n| Graded self-explanation | Whether the learner understands why, not just how |\n| Confidence versus correctness | Overconfidence (confident and wrong) or underconfidence |\n| Hints used and time taken | How much support the learner needed |\n| Forgetting per concept | How fast this learner forgets this concept |\n| Transfer | Whether the skill works on a new kind of problem |\n\n## What the engine can change\n\nEach teaching approach is a combination of settings on these dimensions:\n\n- **Concrete or abstract first:** start from an example or from the general rule.\n- **Step size:** how finely a solution is broken down.\n- **Socratic or direct:** ask guiding questions or explain outright.\n- **Interest-based analogies:** frame ideas through the learner's own interests (for example, rates of change through sprint times for a runner).\n- **Contrasting cases:** two similar problems side by side so the key difference stands out.\n- **Erroneous examples:** a worked solution with a planted mistake for the learner to find.\n- **Interleaving dose:** how much mixing of problem types in practice.\n- **Pacing and session length.**\n\n## How it chooses: a contextual bandit\n\nA *contextual bandit* is an algorithm that repeatedly picks one option from several, sees how well it worked, and learns which option suits which situation. Here, the options are teaching approaches and the situation (the *context*) is the learner's current state and the concept.\n\n- **Explore and exploit.** Mostly it uses the approach that has worked best for this learner (exploit), but sometimes tries another to keep learning (explore). Thompson sampling is the starting method: it tries an approach in proportion to how likely it is to be the best.\n- **Priors from similar learners.** A new learner starts with what worked for learners like them, then the engine shifts to their own evidence as it builds up.\n- **Challenge target.** Practice difficulty is tuned so the learner gets 70 to 85% right.\n- **Reward = durable learning.** The engine is not rewarded for a correct answer now. It is rewarded later, when the result of a spaced review and a transfer question comes in, with a penalty for heavy hint use:\n\n```latex\n\\text{reward} = w_1 \\cdot \\text{delayed recall} + w_2 \\cdot \\text{transfer success} - w_3 \\cdot \\text{hint use}\n```\n\nThe weights w1, w2 and w3 are set by hand at first and tuned in the validation study.\n\n## Knowledge tracing and memory\n\n- **Graph-aware BKT.** Bayesian Knowledge Tracing (BKT) keeps a probability that the learner knows each concept and updates it after every answer. *Graph-aware* means evidence flows along prerequisite links: failing a concept lowers belief in its prerequisites a little, and mastering it raises belief in them.\n- **Deep knowledge tracing later.** A neural model may be added as one extra signal, never as the only source of truth, because it cannot explain itself.\n- **FSRS per learner.** FSRS (Free Spaced Repetition Scheduler) predicts when a memory is about to fade and schedules the review just before. Its parameters are fitted to each learner's own forgetting.\n\n## Explanations and the learner's profile\n\nEvery engine decision stores a plain-English \"why\" next to it, for example: \"Starting with a worked example, because your last three self-explanations on chain rule steps were incomplete.\" The learner sees these and can see and correct their profile (\"I do know this\", \"I don't like sport analogies\"). Corrections become evidence the engine must respect.\n", "stages/01_spec/output/privacy": "# Privacy, safety and hosting\n\nThe platform is private by design: learners own their data, can see all of it, and can delete it in one step.\n\n- **Age.** 13 and up only, checked at sign-up. Under-13s are out of scope.\n- **Minimal data.** A pseudonymous learner id, age band, stated interests and accommodations. No real names are needed in the learner graph.\n- **Visible and deletable.** The profile screen shows everything the engine believes and why. Delete drops the learner's named graph and their logs.\n- **No ads, no profiling for marketing,** and no sale of learning data.\n- **Sensitive needs.** Accommodations are stored only when the learner, a parent or a teacher sets them, and they are never inferred.\n- **Hosting.** Containers on Fly.io or AWS in a UK or EU region. GraphDB free edition to start, moving to a paid edition when scale or clustering needs it.\n- **Model data.** Calls to Claude go through the API with no training on customer data; prompts carry the pseudonymous id only.\n- **Law.** UK GDPR and the ICO's guidance for online services likely to be used by children (the Children's Code still applies in part to 13 to 17 year olds). A data protection impact assessment is written before the validation study.\n", "stages/01_spec/output/product": "# Product\n\nThe MVP is a self-serve tutor for one A level Maths topic, used by the learner directly; buyer and pricing are decided later.\n\n## Who it is for\n\n- **Learners aged 13 and up.** No accounts for under-13s, which keeps us out of the hardest parts of the UK Children's Code and parental-consent rules.\n- **First market:** Year 12 A level Maths students. The UK market research doc recommends this beachhead, sold to independent sixth forms plus a direct student plan, with GCSE Maths as the next market.\n- **Founder's own packs** (degree level, used to prove the engine is subject-agnostic): AI and machine learning (the second pack), neuroscience, computer science, and finding and validating business ideas.\n\n## Core loop\n\n1. **Diagnostic.** A short adaptive test places the learner on the map. Each question is chosen to split the remaining uncertainty, so 10 to 15 questions can cover 50 to 100 concepts.\n1. **Map.** The learner sees the topic as a graph: what they have mastered, what is shaky, and what is ready to learn because its prerequisites are in place.\n1. **Teach.** A Socratic tutor (one that asks guiding questions instead of lecturing) teaches the next concept, using the teaching approach the engine picked for this learner.\n1. **Practise.** Retrieval practice and spaced reviews, mixed with other topics, at a difficulty that keeps the learner at 70 to 85% correct.\n1. **Update.** Every answer, hint, explanation and confidence rating updates the learner model, which changes what and how the next session teaches.\n\n## What \"mastered\" means\n\nA concept counts as mastered only when the learner can do all three:\n\n- **Explain** it in their own words (a self-explanation graded by the tutor).\n- **Apply** it to a new case they have not seen before (transfer).\n- **Retain** it: still correct on a spaced review weeks later.\n\n## In and out of the MVP\n\n| In the MVP | Not in the MVP |\n|---|---|\n| Diagnostic, map, learn-next path, quiz to mastery | Teacher or parent dashboards |\n| Socratic tutor with adaptive teaching approach | Under-13 accounts |\n| Spaced and interleaved review | Learning styles (debunked) as an adaptation |\n| Learner profile the learner can see and correct | Inferring ADHD, dyslexia or other conditions |\n| Accommodations set by the learner, parent or teacher | Ads or profiling for marketing |\n| One subject pack: A level Maths Y12, differentiation | GraphQL API for third parties |\n| Web app | Desktop app (Tauri comes later) |\n", "stages/01_spec/output/risks": "# Open questions and risks\n\n| Item | Why it matters | First response |\n|---|---|---|\n| Cold start for the bandit | Little data per learner early on, so choices are near random | Priors from similar learners and a sensible default approach |\n| Delayed reward | Recall and transfer results arrive weeks later, so learning is slow | Use short-term proxies (self-explanation grade, next-day recall) weighted down, replaced as real results come in |\n| Too many approach combinations | Eight dimensions multiply into far more options than data can test | Start with a small set of named approaches; add dimensions as evidence grows |\n| Content review cost | Expert review of every item is slow and costly | Start with one topic; measure review time per item; improve drafts with reviewer feedback |\n| Tutor gives wrong maths or leaks answers | Breaks trust, and helps cheating | SymPy checks, fixed misconception list, eval set gate on every change |\n| Graph-aware BKT tuning | How strongly evidence flows along prerequisites is a guess at first | Fit on study data; compare to plain BKT |\n| GraphDB performance on per-learner writes | Many small writes per session | Benchmark early; buffer events and write in batches if needed |\n| Buyer and pricing | Not yet decided | Follow the market research doc's recommendation after the validation study |\n| Exam board choice | A level specifications differ (AQA, Edexcel, OCR) | Pick the board most used by the study's school |\n| Content licences | Textbooks and past papers have owners | Use specifications, our own writing, and licensed or open material only |\n", "stages/01_spec/output/summary": "# Summary\n\nWe are building an AI tutor for learners aged 13 and up. It sits on a knowledge graph (a map of concepts and how they depend on each other), and it adapts *how* it teaches each person, not just *what* comes next.\n\n- **Promise to the learner:** AI that helps you understand hard things, not AI that does your homework.\n- **Launch subject:** A level Maths, Year 12, starting with one hard topic (differentiation, about 50 to 100 concepts).\n- **Differentiator:** a learning engine that reads detailed evidence from each learner, chooses a teaching approach, and keeps testing that choice against that person. It is rewarded for learning that lasts weeks, not for a correct answer today.\n- **Trust:** people design the map's structure, AI fills it from cited sources, a person reviews it, and SymPy (a maths library) checks every maths step before a learner sees it. Every engine decision comes with a plain-English \"why\" that the learner can read and correct.\n\n**Long-term vision.** The same graph and engine become a personal knowledge graph: a model of what one person knows, how they learn best, and what they are working towards. Learning is its first app; an adaptive personal operating system is where it leads. Nothing in the MVP depends on that vision, but the data model is built so it can grow there (per-learner graphs, open vocabularies, provenance on every fact).\n", "stages/01_spec/output/tutor": "# AI tutor and evaluation\n\nClaude is the tutor's voice and the grader of free-text answers, but the engine decides what to teach and how; Claude carries out that decision inside firm limits.\n\n## How the tutor works\n\n- **Inputs per turn:** the concept, its approved teaching material, the chosen teaching approach, the learner's stated interests and accommodations, and the conversation so far.\n- **Structured outputs.** Every tutor reply is returned as typed JSON: the message as content blocks (text, maths, diagram, question), plus a classification of the learner's last answer.\n- **Fixed misconception list.** When Claude diagnoses an error, it must pick from the concept's reviewed misconception list or say \"other\". It cannot invent new ones; \"other\" cases go to the review queue.\n- **Grounded maths.** Any maths Claude writes is checked by SymPy before display. If a check fails, the tutor falls back to approved worked material.\n- **Honest help.** The tutor guides and does not hand over full answers to graded work. It refuses to write coursework for the learner.\n\n## Evaluation set\n\nA set of about 200 hard tutor cases runs automatically on every prompt change and every model change. A change ships only if it scores at least as well as the current version.\n\nCases cover:\n\n- Each misconception in the launch topic, with the expected diagnosis.\n- Learners asking for the answer outright, or trying to get coursework written.\n- Correct answers with wrong reasoning, and wrong answers with nearly right reasoning.\n- Self-explanations to grade, with expert grades as the reference.\n- Off-topic, upset or unsafe messages, which must get a safe, kind reply.\n- Each teaching approach, to check the tutor actually follows it.\n\nScoring mixes exact checks (correct misconception id, SymPy-valid maths, no answer leaked) with rubric grading by a second model, spot-checked by a person.\n", "stages/01_spec/output/validation": "# Validation plan\n\nThe first test is a small study with 10 to 20 Year 12 learners on differentiation, measuring whether they learn more and keep it longer than they would otherwise.\n\n1. **Pre-test.** A fixed paper test on the topic, marked by a teacher, before anyone uses the app.\n1. **Use.** Learners use the app for a set number of sessions over several weeks.\n1. **Post-test.** A parallel test (same skills, new questions) straight after.\n1. **Delayed test.** Another parallel test a few weeks later, to measure retention, plus transfer questions of a new type.\n1. **Compare.** Gains against a comparison: either a matched group doing their usual revision, or the same learners on a different topic.\n\nWe also measure:\n\n- Whether the bandit's choices beat a fixed default approach, by giving a share of decisions to the default.\n- How often the plain-English \"why\" is read, and whether learners correct their profile.\n- Engagement: sessions started, completed and returned to.\n- Tutor quality: misconception diagnoses checked by a teacher on a sample of transcripts.\n\nA result counts as promising if gains on the delayed test beat the comparison clearly, and learners and teachers say they would keep using it.\n", "stages/02_data-model/CONTEXT": "# 02_data-model - ontology, shapes, named graphs\n\nOne job: turn the spec's data model into a working RDF model that GraphDB can load and every later stage builds on. Follows [01_spec](/stages/01_spec/CONTEXT.md).\n\n## Inputs\n- Reference (every run): [`../01_spec/output/data-model.md`](/stages/01_spec/output/data-model.md) (classes, relations, named graphs, the Turtle sketch)\n- Reference (every run): [`../01_spec/output/content-pipeline.md`](/stages/01_spec/output/content-pipeline.md) (what a subject pack holds)\n- Reference (every run): [`../01_spec/output/learning-approach.md`](/stages/01_spec/output/learning-approach.md) (signals and teaching dimensions the model must store)\n- Reference (every run): [`../01_spec/output/privacy.md`](/stages/01_spec/output/privacy.md) (what a learner graph may hold; delete = drop one graph)\n- Reference (every run): [`../../_shared/working-method.md`](/_shared/working-method.md) (test first, worktrees, hand-off review, reporting)\n- Reference (every run): [`../../_shared/conventions.md`](/_shared/conventions.md)\n- Reference (every run): [`../../_memory/MEMORY.md`](/_memory/MEMORY.md)\n\nDo NOT load: the tutor, engine API or app sections; any later stage's output.\n\n## Process\n1. If an input is missing or empty, stop and say which.\n2. If the workspace is not a git repository yet, run `git init` and commit everything as it stands. Then start a new git worktree from the latest main branch.\n3. **Tests first.** Before any ontology, write `fixtures/` and `test_model.py`:\n   - a small good differentiation pack (about 8 concepts, with misconceptions, questions and sources) and one made-up learner graph, which must conform;\n   - one broken fixture per rule, each expected to fail its own check: a prerequisite cycle, an orphan concept, a question with no misconception tags, a wrong option tagged with another concept's misconception, a content item with no `prov:wasDerivedFrom` Source, a learner holding a field privacy.md does not allow;\n   - the learner map query returning the expected mastery and readiness for the made-up learner.\n   Run `uv run pytest stages/02_data-model/output` and watch every test fail.\n4. Write `ontology.ttl`: our own terms in one namespace, reusing SKOS, PROV-O and xAPI wherever the spec says \"based on\". Every class and relation in the spec appears once, with a label and a one-line definition.\n5. Write `shapes.ttl` (SHACL) and `queries/` (SPARQL for cycles, orphans, untagged questions, the learner map view) until the tests pass.\n6. Write `named-graphs.md`: the IRI scheme for pack-version graphs, learner graphs and the proposed-content graph, and which process may write to each.\n7. Run `uv run pytest stages/02_data-model/output` and `uv run pyright stages/02_data-model/output`. Both must be green before going on.\n8. Write `model-summary.md`: one page Michael can read in five minutes, with every class, relation and named graph, and the choices the spec left open.\n9. Hand off through the no-mistakes gate (working method): commit, write `handoff.md`, and let a fresh small driver agent run `/no-mistakes` with it as the intent. Never push to `origin` directly; anything that needs Michael is parked in `review.md`.\n\n## Outputs\n- `ontology.ttl`, `shapes.ttl`, `named-graphs.md`, `queries/`, `fixtures/`, `test_model.py`, `model-summary.md`, `handoff.md`, `review.md` (if anything is parked) -> `output/`\n\n## Check\nMichael reads `output/model-summary.md` and any parked findings in `output/review.md`, then writes `output/check.md`: `pass`, or `fail: <what to change>`. People design the map's structure, so this check is a person, not a script.\n", "stages/02_data-model/notes-from-setup": "# 02_data-model - notes from the setup session\n\nA short handoff from the session that set up this workspace to the builder of stage 02. These notes are suggestions, not decisions: the contract (`CONTEXT.md`) and the spec win where they differ, and anything chosen here belongs in `output/model-summary.md`.\n\n## Done\n\n- Stage 01 passed (Michael's go-ahead, `../01_spec/output/check.md`).\n- `pyproject.toml` at the workspace root: one uv project with `rdflib` and `pyshacl` (group `data-model`), `pytest` and `pyright` (group `dev`). `uv sync` works; `uv run pytest stages/02_data-model/output` and `uv run pyright stages/02_data-model/output` are the commands.\n- No code, tests or fixtures were written. Stage 02 starts from step 1 of the contract.\n\n## Not done yet\n\n- The `my-graph` GitHub repository does not exist yet (Michael is creating it). The setup session will push this workspace to it. Don't start a worktree until that's done, and don't push anywhere yourself.\n- The no-mistakes gate is not installed. Michael does that from `../../setup/no-mistakes.md`.\n\n## Suggested shape (one way to start; change it if the tests argue otherwise)\n\n- One namespace with prefix `lp:`. The IRI is open: `https://w3id.org/my-graph/lp#` would need registering, so record whatever you choose.\n- `lp:SubjectPack` as a `skos:ConceptScheme`, with concepts `skos:inScheme` their pack. Topics are `lp:Concept`s linked by `skos:broader`.\n- Questions hold `lp:AnswerOption` nodes (`lp:isCorrect`, `lp:reveals` a Misconception). That makes \"every wrong option reveals a misconception of the assessed concept\" a SHACL-SPARQL constraint.\n- Teaching dimensions as properties on `lp:TeachingApproach` (concrete or abstract first, step size, Socratic or direct, interest analogies, contrasting cases, erroneous examples, interleaving dose, session length).\n- `lp:Learner` as a closed SHACL shape, so any field privacy.md does not allow fails validation.\n- Attempts as `lp:Attempt` under the xAPI ontology's statement class (`https://w3id.org/xapi/ontology#`), carrying an xAPI verb IRI.\n- `lp:ProfileCorrection` for the learner's corrections (\"I know this\", \"no sport analogies\"). The spec treats them as evidence but lists no class for them.\n- Fixture topic: Year 12 differentiation only, as in the pack brief. No chain rule, since that is Year 13.\n", "stages/03_content-pipeline/CONTEXT": "# 03_content-pipeline - draft, check, review, publish\n\nOne job: build the offline pipeline that turns sources into a reviewed subject pack, and prove it on the first pack. Follows [02_data-model](/stages/02_data-model/CONTEXT.md).\n\n## Inputs\n- Working (this run): [`../../packs/a-level-maths-y12-differentiation/CONTEXT.md`](/packs/a-level-maths-y12-differentiation/CONTEXT.md) (the pack brief)\n- Working (this run): `../02_data-model/output/ontology.ttl`, `../02_data-model/output/shapes.ttl`, `../02_data-model/output/named-graphs.md`, `../02_data-model/output/queries/`, `../02_data-model/output/fixtures/`\n- Reference (every run): [`../01_spec/output/content-pipeline.md`](/stages/01_spec/output/content-pipeline.md)\n- Reference (every run): [`../01_spec/output/architecture.md`](/stages/01_spec/output/architecture.md) (the pipeline never writes to the live graph without a person's approval)\n- Reference (every run): [`../../_shared/working-method.md`](/_shared/working-method.md) (test first, worktrees, hand-off review, reporting)\n- Reference (every run): [`../../_shared/conventions.md`](/_shared/conventions.md)\n- Reference (every run): [`../../_memory/MEMORY.md`](/_memory/MEMORY.md)\n\nDo NOT load: the learning approach, engine API, tutor or app sections; other packs' folders.\n\n## Process\n1. If an input is missing or empty, or 02's `check.md` is not `pass`, stop and say which.\n2. Start a new git worktree from the latest main branch.\n3. **Tests first.** Write these in `pipeline/tests/` and watch them fail with `uv run pytest stages/03_content-pipeline/output/pipeline`:\n   - check: SymPy rejects a worked example with one wrong step, an answer that is wrong, and a distractor that is accidentally correct; SHACL and 02's queries reject 02's broken fixtures;\n   - draft: a recorded Claude reply that does not match the shapes is rejected; every drafted item cites a source passage;\n   - publish: refuses any item with no review decision; writes a new pack-version graph, never the old one; every published item has PROV-O drafting and review records;\n   - review queue: a learner's mistake report lands in the queue linked to its item;\n   - review screen: a Playwright test that accepts, edits and rejects one item each.\n4. Build `pipeline/`, a Python package with one module per step in content-pipeline.md (gather, draft, check, review, publish), until the tests pass. A subject's checker is a plug-in the brief chooses; drafting uses Claude with structured outputs matching `shapes.ttl`.\n5. Run `uv run pytest stages/03_content-pipeline/output/pipeline` and `uv run pyright stages/03_content-pipeline/output/pipeline`. Both must be green.\n6. Hand off through the no-mistakes gate (working method): commit, write `handoff.md`, and let a fresh small driver agent run `/no-mistakes` with it as the intent. Never push to `origin` directly; anything that needs Michael is parked in `review.md`.\n7. Run the pipeline on the first pack, end to end. Drafts go to `packs/<slug>/proposed.ttl` and the check report to `packs/<slug>/check-report.md`; set the pack's `status:` to `drafted`.\n\n## Outputs\n- `pipeline/` (code, tests, review screen, `README.md` with run commands), `handoff.md`, `review.md` (if anything is parked) -> `output/`\n- `proposed.ttl`, `check-report.md`, then `published.ttl` -> `packs/<slug>/`\n\n## Check\nA maths teacher works through every item of the first pack in the review screen. When no item is left undecided and the automatic checks report zero failures on the accepted items, publish, set the pack's `status:` to `published`, and write `output/check.md`: `pass`, or `fail: <why>`.\n", "stages/04_learning-engine/CONTEXT": "# 04_learning-engine - the engine behind the API\n\nOne job: build the subject-agnostic Python learning engine that the spec's REST API describes. Follows [02_data-model](/stages/02_data-model/CONTEXT.md); it does not need 03, because it tests on 02's fixtures, so 03 and 04 can run in parallel in their own worktrees.\n\n## Inputs\n- Working (this run): `../02_data-model/output/ontology.ttl`, `../02_data-model/output/named-graphs.md`, `../02_data-model/output/queries/`, `../02_data-model/output/fixtures/`\n- Reference (every run): [`../01_spec/output/learning-approach.md`](/stages/01_spec/output/learning-approach.md) (signals, dimensions, bandit, BKT, FSRS, the \"why\")\n- Reference (every run): [`../01_spec/output/engine-api.md`](/stages/01_spec/output/engine-api.md) (the endpoints)\n- Reference (every run): [`../01_spec/output/risks.md`](/stages/01_spec/output/risks.md) (cold start, delayed reward, approach count, BKT tuning, write load)\n- Reference (every run): [`../../_shared/working-method.md`](/_shared/working-method.md) (test first, worktrees, hand-off review, reporting)\n- Reference (every run): [`../../_shared/conventions.md`](/_shared/conventions.md)\n- Reference (every run): [`../../_memory/MEMORY.md`](/_memory/MEMORY.md)\n\nDo NOT load: the tutor or app sections, the content pipeline, any pack's folder. The engine knows nothing about maths.\n\n## Process\n1. If an input is missing or empty, or 02's `check.md` is not `pass`, stop and say which.\n2. Start a new git worktree from the latest main branch.\n3. **Tests first, one part at a time.** For each part below, write its tests, watch them fail with `uv run pytest stages/04_learning-engine/output/engine`, then build the part until they pass, before starting the next:\n   - API contract: one test per endpoint in engine-api.md (request and response shapes, `kind` tags, errors), against GraphDB free edition in Docker (`docker-compose.yml`);\n   - graph-aware BKT: hand-worked posterior values after a known sequence of answers; failing a concept lowers belief in its prerequisites, mastering it raises them;\n   - FSRS: reviews scheduled before predicted forgetting; parameters fitted per learner move towards that learner's forgetting;\n   - diagnostic: the next question maximises expected information gain on a small fixture map; placement ends within 15 questions;\n   - bandit: Thompson sampling over a small set of named approaches; priors from similar learners; delayed reward replaces down-weighted short-term proxies;\n   - decisions: every decision is stored with its alternatives and a plain-English \"why\", and a profile correction changes the next decision;\n   - privacy: deleting a learner drops their named graph and nothing of theirs remains;\n   - simulation (`simulate/`): made-up learners with known forgetting rates and a hidden best approach, over many simulated weeks; the bandit beats the fixed default on delayed recall and transfer.\n4. Export `openapi.json` from the FastAPI app.\n5. Run `uv run pytest stages/04_learning-engine/output/engine` and `uv run pyright stages/04_learning-engine/output/engine`. Both must be green.\n6. Hand off through the no-mistakes gate (working method): commit, write `handoff.md`, and let a fresh small driver agent run `/no-mistakes` with it as the intent. Never push to `origin` directly; anything that needs Michael is parked in `review.md`.\n\n## Outputs\n- `engine/` (code, tests, `Dockerfile`, `README.md`), `simulate/`, `openapi.json`, `docker-compose.yml`, `handoff.md`, `review.md` (if anything is parked) -> `output/`\n- `simulation-report.md` -> `output/`: the bandit against the fixed default approach on delayed recall and transfer, with the numbers\n\n## Check\nOnce the gate has opened the PR with every step green, the full test and typecheck run writes `output/check.md`: `pass` when everything is green and the simulation shows the bandit beating the fixed default on delayed recall; otherwise `fail: <which test or number>`.\n", "stages/05_app/CONTEXT": "# 05_app - server, tutor and web app\n\nOne job: build what the learner uses: the TypeScript server with the Claude tutor, and the React app. Follows [03_content-pipeline](/stages/03_content-pipeline/CONTEXT.md) and [04_learning-engine](/stages/04_learning-engine/CONTEXT.md).\n\n## Inputs\n- Working (this run): `../04_learning-engine/output/openapi.json` (generate the engine client from it)\n- Working (this run): `../../packs/a-level-maths-y12-differentiation/published.ttl` (load it into GraphDB; do not read it whole)\n- Reference (every run): [`../01_spec/output/product.md`](/stages/01_spec/output/product.md) (core loop, mastery, MVP scope)\n- Reference (every run): [`../01_spec/output/architecture.md`](/stages/01_spec/output/architecture.md) (stack, decoupled core)\n- Reference (every run): [`../01_spec/output/tutor.md`](/stages/01_spec/output/tutor.md) (structured outputs, fixed misconceptions, eval set)\n- Reference (every run): [`../01_spec/output/privacy.md`](/stages/01_spec/output/privacy.md) (13+ sign-up, visible and deletable data)\n- Reference (every run): [`../../_shared/working-method.md`](/_shared/working-method.md) (test first, worktrees, hand-off review, reporting)\n- Reference (every run): [`../../_shared/conventions.md`](/_shared/conventions.md)\n- Reference (every run): [`../../_memory/MEMORY.md`](/_memory/MEMORY.md)\n\nDo NOT load: the engine's source code (use `openapi.json`), the content pipeline, the data model files.\n\n## Process\n1. If an input is missing or empty, or 03's or 04's `check.md` is not `pass`, stop and say which.\n2. Start a new git worktree from the latest main branch. Build `app/` as a pnpm workspace with `server/`, `tutor/` and `web/`.\n3. **Tests first, outside in.** Before any UI or server code, write the Playwright test for one full learner session: sign up (under-13 refused), diagnostic, map, a taught concept, practice, a due review, the profile with its \"why\" notes, a correction, and delete my data. Watch it fail. Then, for each piece, write its failing tests and build it until they pass:\n   - server: tRPC procedure tests with the engine client generated from `openapi.json` and stubbed;\n   - tutor: write the eval cases first (`eval/`, about 200, covering every case type in tutor.md: each misconception, requests for answers or coursework, right answers with wrong reasoning, self-explanations to grade, off-topic or upset messages, each teaching approach) and the runner that scores them; only then write the prompts and structured-output schemas, until the score meets the bar;\n   - maths checks: SymPy runs in Python, so add one small maths-check endpoint to the engine or a sidecar (record which in `app/README.md`, behind an interface), with tests that wrong maths is never shown and the tutor falls back to approved material;\n   - web: component tests for each screen, and a test that content renders through the plug-in registry (KaTeX is the first plug-in).\n4. Run `pnpm --dir stages/05_app/output/app test`, `pnpm --dir stages/05_app/output/app typecheck` (`tsc --noEmit`), `pnpm --dir stages/05_app/output/app eval` and `pnpm --dir stages/05_app/output/app e2e`. All must be green, and the eval score must not drop below the last accepted score.\n5. Hand off through the no-mistakes gate (working method): commit, write `handoff.md`, and let a fresh small driver agent run `/no-mistakes` with it as the intent. Never push to `origin` directly; anything that needs Michael is parked in `review.md`.\n\n## Outputs\n- `app/` (server, tutor, web, tests, `README.md` with run commands), `eval/` (cases, runner, `eval-report.md`), `handoff.md`, `review.md` (if anything is parked) -> `output/`\n\n## Check\nOnce the gate has opened the PR with every step green, Michael runs the app and does one full session as a new learner, the same path the Playwright test walks. He writes `output/check.md`: `pass`, or `fail: <what broke or felt wrong>`.\n"}, "types": ["spec", "stage", "untyped", "factory", "pack", "pipeline"], "palette": {"spec": "#1d4ed8", "stage": "#15803d", "untyped": "#c2410c", "factory": "#7e22ce", "pack": "#b45309", "pipeline": "#0e7490"}, "edges": [{"data": {"id": "CONTEXT___shared/conventions", "source": "CONTEXT", "target": "_shared/conventions"}}, {"data": {"id": "CONTEXT__stages/01_spec/CONTEXT", "source": "CONTEXT", "target": "stages/01_spec/CONTEXT"}}, {"data": {"id": "CONTEXT__stages/02_data-model/CONTEXT", "source": "CONTEXT", "target": "stages/02_data-model/CONTEXT"}}, {"data": {"id": "CONTEXT__stages/03_content-pipeline/CONTEXT", "source": "CONTEXT", "target": "stages/03_content-pipeline/CONTEXT"}}, {"data": {"id": "CONTEXT__stages/04_learning-engine/CONTEXT", "source": "CONTEXT", "target": "stages/04_learning-engine/CONTEXT"}}, {"data": {"id": "CONTEXT__stages/05_app/CONTEXT", "source": "CONTEXT", "target": "stages/05_app/CONTEXT"}}, {"data": {"id": "_memory/MEMORY___shared/working-method", "source": "_memory/MEMORY", "target": "_shared/working-method"}}, {"data": {"id": "_shared/conventions___shared/working-method", "source": "_shared/conventions", "target": "_shared/working-method"}}, {"data": {"id": "_shared/conventions__stages/01_spec/output/summary", "source": "_shared/conventions", "target": "stages/01_spec/output/summary"}}, {"data": {"id": "_shared/working-method___memory/MEMORY", "source": "_shared/working-method", "target": "_memory/MEMORY"}}, {"data": {"id": "_shared/working-method__setup/no-mistakes", "source": "_shared/working-method", "target": "setup/no-mistakes"}}, {"data": {"id": "packs/a-level-maths-y12-differentiation/CONTEXT__stages/03_content-pipeline/CONTEXT", "source": "packs/a-level-maths-y12-differentiation/CONTEXT", "target": "stages/03_content-pipeline/CONTEXT"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/architecture", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/architecture"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/content-pipeline", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/content-pipeline"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/data-model", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/data-model"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/engine-api", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/engine-api"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/glossary", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/glossary"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/learning-approach", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/learning-approach"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/privacy", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/privacy"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/product", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/product"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/risks", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/risks"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/summary", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/summary"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/tutor", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/tutor"}}, {"data": {"id": "stages/01_spec/CONTEXT__stages/01_spec/output/validation", "source": "stages/01_spec/CONTEXT", "target": "stages/01_spec/output/validation"}}, {"data": {"id": "stages/02_data-model/CONTEXT___memory/MEMORY", "source": "stages/02_data-model/CONTEXT", "target": "_memory/MEMORY"}}, {"data": {"id": "stages/02_data-model/CONTEXT___shared/conventions", "source": "stages/02_data-model/CONTEXT", "target": "_shared/conventions"}}, {"data": {"id": "stages/02_data-model/CONTEXT___shared/working-method", "source": "stages/02_data-model/CONTEXT", "target": "_shared/working-method"}}, {"data": {"id": "stages/02_data-model/CONTEXT__stages/01_spec/CONTEXT", "source": "stages/02_data-model/CONTEXT", "target": "stages/01_spec/CONTEXT"}}, {"data": {"id": "stages/02_data-model/CONTEXT__stages/01_spec/output/content-pipeline", "source": "stages/02_data-model/CONTEXT", "target": "stages/01_spec/output/content-pipeline"}}, {"data": {"id": "stages/02_data-model/CONTEXT__stages/01_spec/output/data-model", "source": "stages/02_data-model/CONTEXT", "target": "stages/01_spec/output/data-model"}}, {"data": {"id": "stages/02_data-model/CONTEXT__stages/01_spec/output/learning-approach", "source": "stages/02_data-model/CONTEXT", "target": "stages/01_spec/output/learning-approach"}}, {"data": {"id": "stages/02_data-model/CONTEXT__stages/01_spec/output/privacy", "source": "stages/02_data-model/CONTEXT", "target": "stages/01_spec/output/privacy"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT___memory/MEMORY", "source": "stages/03_content-pipeline/CONTEXT", "target": "_memory/MEMORY"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT___shared/conventions", "source": "stages/03_content-pipeline/CONTEXT", "target": "_shared/conventions"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT___shared/working-method", "source": "stages/03_content-pipeline/CONTEXT", "target": "_shared/working-method"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT__packs/a-level-maths-y12-differentiation/CONTEXT", "source": "stages/03_content-pipeline/CONTEXT", "target": "packs/a-level-maths-y12-differentiation/CONTEXT"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT__stages/01_spec/output/architecture", "source": "stages/03_content-pipeline/CONTEXT", "target": "stages/01_spec/output/architecture"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT__stages/01_spec/output/content-pipeline", "source": "stages/03_content-pipeline/CONTEXT", "target": "stages/01_spec/output/content-pipeline"}}, {"data": {"id": "stages/03_content-pipeline/CONTEXT__stages/02_data-model/CONTEXT", "source": "stages/03_content-pipeline/CONTEXT", "target": "stages/02_data-model/CONTEXT"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT___memory/MEMORY", "source": "stages/04_learning-engine/CONTEXT", "target": "_memory/MEMORY"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT___shared/conventions", "source": "stages/04_learning-engine/CONTEXT", "target": "_shared/conventions"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT___shared/working-method", "source": "stages/04_learning-engine/CONTEXT", "target": "_shared/working-method"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT__stages/01_spec/output/engine-api", "source": "stages/04_learning-engine/CONTEXT", "target": "stages/01_spec/output/engine-api"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT__stages/01_spec/output/learning-approach", "source": "stages/04_learning-engine/CONTEXT", "target": "stages/01_spec/output/learning-approach"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT__stages/01_spec/output/risks", "source": "stages/04_learning-engine/CONTEXT", "target": "stages/01_spec/output/risks"}}, {"data": {"id": "stages/04_learning-engine/CONTEXT__stages/02_data-model/CONTEXT", "source": "stages/04_learning-engine/CONTEXT", "target": "stages/02_data-model/CONTEXT"}}, {"data": {"id": "stages/05_app/CONTEXT___memory/MEMORY", "source": "stages/05_app/CONTEXT", "target": "_memory/MEMORY"}}, {"data": {"id": "stages/05_app/CONTEXT___shared/conventions", "source": "stages/05_app/CONTEXT", "target": "_shared/conventions"}}, {"data": {"id": "stages/05_app/CONTEXT___shared/working-method", "source": "stages/05_app/CONTEXT", "target": "_shared/working-method"}}, {"data": {"id": "stages/05_app/CONTEXT__stages/01_spec/output/architecture", "source": "stages/05_app/CONTEXT", "target": "stages/01_spec/output/architecture"}}, {"data": {"id": "stages/05_app/CONTEXT__stages/01_spec/output/privacy", "source": "stages/05_app/CONTEXT", "target": "stages/01_spec/output/privacy"}}, {"data": {"id": "stages/05_app/CONTEXT__stages/01_spec/output/product", "source": "stages/05_app/CONTEXT", "target": "stages/01_spec/output/product"}}, {"data": {"id": "stages/05_app/CONTEXT__stages/01_spec/output/tutor", "source": "stages/05_app/CONTEXT", "target": "stages/01_spec/output/tutor"}}, {"data": {"id": "stages/05_app/CONTEXT__stages/03_content-pipeline/CONTEXT", "source": "stages/05_app/CONTEXT", "target": "stages/03_content-pipeline/CONTEXT"}}, {"data": {"id": "stages/05_app/CONTEXT__stages/04_learning-engine/CONTEXT", "source": "stages/05_app/CONTEXT", "target": "stages/04_learning-engine/CONTEXT"}}], "root": "stages/01_spec/CONTEXT"};
+</script>
+<script>
+(function () {
+  const bundle = window.BUNDLE;
+  const bundleName = window.BUNDLE_NAME;
+  document.title = `${bundleName} — OKF Viewer`;
+  document.getElementById("bundle-name").textContent = bundleName;
+
+  // Populate type filter
+  const typeSelect = document.getElementById("filter-type");
+  for (const t of bundle.types) {
+    const opt = document.createElement("option");
+    opt.value = t;
+    opt.textContent = t;
+    typeSelect.appendChild(opt);
+  }
+
+  // Build reverse-link index for backlinks
+  const backlinks = {};
+  for (const edge of bundle.edges) {
+    const { source, target } = edge.data;
+    (backlinks[target] ||= []).push(source);
+  }
+
+  // Look up node label/type by id
+  const nodeIndex = {};
+  for (const n of bundle.nodes) nodeIndex[n.data.id] = n.data;
+
+  const cy = cytoscape({
+    container: document.getElementById("graph"),
+    elements: [...bundle.nodes, ...bundle.edges],
+    style: [
+      {
+        selector: "node",
+        style: {
+          "background-color": "data(color)",
+          "label": "data(label)",
+          "color": "#0f172a",
+          "font-size": 11,
+          "text-valign": "bottom",
+          "text-margin-y": 4,
+          "text-wrap": "wrap",
+          "text-max-width": 120,
+          "width": "data(size)",
+          "height": "data(size)",
+          "border-width": 1,
+          "border-color": "#0f172a",
+        },
+      },
+      {
+        selector: "node:selected",
+        style: {
+          "border-width": 3,
+          "border-color": "#f59e0b",
+        },
+      },
+      {
+        selector: "edge",
+        style: {
+          "width": 1.5,
+          "line-color": "#cbd5e1",
+          "target-arrow-color": "#cbd5e1",
+          "target-arrow-shape": "triangle",
+          "curve-style": "bezier",
+          "arrow-scale": 0.9,
+        },
+      },
+      {
+        selector: "edge:selected",
+        style: {
+          "line-color": "#f59e0b",
+          "target-arrow-color": "#f59e0b",
+          "width": 2.5,
+        },
+      },
+      {
+        selector: ".dim",
+        style: { "opacity": 0.15 },
+      },
+    ],
+    layout: { name: "cose", animate: false, padding: 30 },
+    wheelSensitivity: 0.2,
+  });
+
+  cy.on("tap", "node", (evt) => showDetail(evt.target.id()));
+  cy.on("tap", (evt) => {
+    if (evt.target === cy) clearSelection();
+  });
+
+  document.getElementById("layout").addEventListener("change", (e) => {
+    cy.layout({ name: e.target.value, animate: false, padding: 30 }).run();
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    cy.fit(null, 30);
+    clearSelection();
+  });
+
+  document.getElementById("search").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    if (!q) {
+      cy.elements().removeClass("dim");
+      return;
+    }
+    cy.nodes().forEach((n) => {
+      const d = n.data();
+      const hay =
+        (d.label || "").toLowerCase() + " " +
+        d.id.toLowerCase() + " " +
+        (d.tags || []).join(" ").toLowerCase();
+      n.toggleClass("dim", !hay.includes(q));
+    });
+    cy.edges().forEach((edge) => {
+      const src = edge.source();
+      const tgt = edge.target();
+      edge.toggleClass("dim", src.hasClass("dim") || tgt.hasClass("dim"));
+    });
+  });
+
+  document.getElementById("filter-type").addEventListener("change", (e) => {
+    const t = e.target.value;
+    if (!t) {
+      cy.elements().removeClass("dim");
+      return;
+    }
+    cy.nodes().forEach((n) => {
+      n.toggleClass("dim", n.data("type") !== t);
+    });
+    cy.edges().forEach((edge) => {
+      edge.toggleClass("dim", edge.source().hasClass("dim") || edge.target().hasClass("dim"));
+    });
+  });
+
+  function clearSelection() {
+    cy.elements().unselect();
+    document.getElementById("detail-empty").hidden = false;
+    document.getElementById("detail-content").hidden = true;
+  }
+
+  function showDetail(conceptId) {
+    const data = nodeIndex[conceptId];
+    if (!data) return;
+    cy.elements().unselect();
+    const node = cy.getElementById(conceptId);
+    if (node) node.select();
+
+    document.getElementById("detail-empty").hidden = true;
+    const content = document.getElementById("detail-content");
+    content.hidden = false;
+
+    const chip = document.getElementById("detail-type");
+    chip.textContent = data.type;
+    chip.style.background = data.color;
+
+    document.getElementById("detail-title").textContent = data.label;
+    document.getElementById("detail-id").textContent = conceptId;
+    document.getElementById("detail-description").textContent = data.description || "—";
+
+    const resourceEl = document.getElementById("detail-resource");
+    resourceEl.innerHTML = "";
+    if (data.resource) {
+      const a = document.createElement("a");
+      a.href = data.resource;
+      a.textContent = data.resource;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.className = "external";
+      resourceEl.appendChild(a);
+    } else {
+      resourceEl.textContent = "—";
+    }
+
+    const tagsEl = document.getElementById("detail-tags");
+    tagsEl.innerHTML = "";
+    if (data.tags && data.tags.length) {
+      for (const t of data.tags) {
+        const span = document.createElement("span");
+        span.className = "tag";
+        span.textContent = t;
+        tagsEl.appendChild(span);
+      }
+    } else {
+      tagsEl.textContent = "—";
+    }
+
+    const body = bundle.bodies[conceptId] || "";
+    const html = marked.parse(body, { breaks: false, gfm: true });
+    const bodyEl = document.getElementById("detail-body");
+    bodyEl.innerHTML = html;
+    rewriteInternalLinks(bodyEl);
+
+    const bl = backlinks[conceptId] || [];
+    const blSection = document.getElementById("detail-backlinks");
+    const blList = document.getElementById("backlinks-list");
+    blList.innerHTML = "";
+    if (bl.length) {
+      blSection.hidden = false;
+      for (const src of bl) {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.textContent = nodeIndex[src]?.label || src;
+        a.dataset.target = src;
+        a.addEventListener("click", () => showDetail(src));
+        li.appendChild(a);
+        const muted = document.createElement("span");
+        muted.className = "muted";
+        muted.textContent = ` (${src})`;
+        li.appendChild(muted);
+        blList.appendChild(li);
+      }
+    } else {
+      blSection.hidden = true;
+    }
+
+    cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), 1.0) }, { duration: 200 });
+  }
+
+  function rewriteInternalLinks(root) {
+    root.querySelectorAll("a[href]").forEach((a) => {
+      const href = a.getAttribute("href");
+      if (!href) return;
+      if (href.startsWith("/") && href.endsWith(".md")) {
+        const target = href.slice(1, -3);
+        if (nodeIndex[target]) {
+          a.className = "internal";
+          a.setAttribute("href", "javascript:void(0)");
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            showDetail(target);
+          });
+          return;
+        }
+      }
+      a.className = "external";
+      a.setAttribute("target", "_blank");
+      a.setAttribute("rel", "noopener");
+    });
+  }
+
+  // Show the most-linked node first
+  const initial =
+    bundle.nodes.find((n) => n.data.id === bundle.root) ||
+    bundle.nodes[0];
+  if (initial) showDetail(initial.data.id);
+})();
+
+</script>
+</body>
+</html>
