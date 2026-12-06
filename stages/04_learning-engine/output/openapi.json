@@ -38,6 +38,7 @@
                 "type": "null"
               }
             ],
+            "description": "When the answer was given. It needs a time zone, and must lie between 366 days ago and 5 minutes ahead of the engine's clock. Now, if left out.",
             "title": "At"
           },
           "confidence": {
@@ -1410,6 +1411,16 @@
             },
             "description": "No such learner, pack, attempt or decision."
           },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1492,6 +1503,16 @@
               }
             },
             "description": "No such learner, pack, attempt or decision."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
           },
           "422": {
             "content": {
@@ -1584,6 +1605,16 @@
             },
             "description": "No such learner, pack, attempt or decision."
           },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1651,6 +1682,16 @@
               }
             },
             "description": "No such learner, pack, attempt or decision."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
           },
           "422": {
             "content": {
@@ -1720,6 +1761,16 @@
               }
             },
             "description": "No such learner, pack, attempt or decision."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
           },
           "422": {
             "content": {
@@ -1801,6 +1852,16 @@
             },
             "description": "No such learner, pack, attempt or decision."
           },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1869,6 +1930,16 @@
               }
             },
             "description": "No such learner, pack, attempt or decision."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
           },
           "422": {
             "content": {
@@ -1966,6 +2037,16 @@
             },
             "description": "No such learner, pack, attempt or decision."
           },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -2046,6 +2127,16 @@
             },
             "description": "No such learner, pack, attempt or decision."
           },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -2113,6 +2204,16 @@
               }
             },
             "description": "No such learner, pack, attempt or decision."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
           },
           "422": {
             "content": {
@@ -2211,6 +2312,16 @@
               }
             },
             "description": "No such learner, pack, attempt or decision."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This address does not take that method."
           },
           "422": {
             "content": {

@@ -68,6 +68,51 @@ PREFERENCE_SENTENCES: dict[str, str] = {
 }
 
 
+@dataclass(frozen=True)
+class _Wish:
+    """One thing on a learner's profile that rules approaches out."""
+
+    rules_out: Callable[[ApproachInfo], bool]
+    left_out: str
+    """Said when it rules something out."""
+    set_aside: str
+    """What is said to give way when no approach fits everything."""
+
+
+@dataclass
+class _Rebuild:
+    """What changed while everyone's results were being read afresh."""
+
+    forgotten: set[str] = field(default_factory=lambda: set[str]())
+    remembered: dict[str, dict[str, list[Outcome]]] = field(
+        default_factory=lambda: dict[str, dict[str, list[Outcome]]]()
+    )
+
+
+def why_this_concept(
+    label: str, reason: str, *, builds_on_something: bool, ready: bool
+) -> str:
+    """The first sentence of a why: which concept, and the true reason for it."""
+    if reason == "carry_on":
+        return (
+            f"Carrying on with {label}, because you have started it and it is not "
+            "finished yet."
+        )
+    if reason == "back":
+        return (
+            f"Going back to {label}, because it does not look secure and later "
+            "topics build on it."
+        )
+    if not builds_on_something:
+        return (
+            f"Starting with {label}, because nothing else in this subject comes "
+            "before it."
+        )
+    if ready:
+        return f"Next is {label}, because you are secure on everything it builds on."
+    return f"Next is {label}, because it is the earliest topic that is not yet secure."
+
+
 @dataclass
 class _Turn:
     """The lock for one learner, and how many requests hold it or wait for it."""
@@ -97,6 +142,8 @@ class Engine:
         self._locks_guard = threading.Lock()
         self._similar_lock = threading.RLock()
         self._similar: dict[str, tuple[float, dict[str, dict[str, list[Outcome]]]]] = {}
+        self._rebuilding: dict[str, _Rebuild] = {}
+        self._rebuild_turns: dict[str, threading.Lock] = {}
 
     # ------------------------------------------------------------ reading
 
@@ -527,36 +574,83 @@ class Engine:
                     held.add(name)
         return held
 
+    def _wishes(self, records: LearnerRecords) -> list[_Wish]:
+        """What on the profile rules approaches out, the weightiest first.
+
+        An accommodation outranks a preference, and "leave this out" outranks
+        "I would rather". The order matters only when no approach fits
+        everything: then the last gives way first.
+        """
+        preferences = self._preferences(records)
+        wishes: list[_Wish] = []
+        if any(a.kind == "ShorterSessions" for a in records.accommodations):
+            wishes.append(
+                _Wish(
+                    lambda info: info.session_length == "LongSession",
+                    "Approaches that need long sessions are left out, because "
+                    "shorter sessions are set on your profile.",
+                    "shorter sessions",
+                )
+            )
+        if "no_interest_analogies" in preferences:
+            wishes.append(
+                _Wish(
+                    lambda info: info.uses_interest_analogies,
+                    "Approaches that use analogies from your interests are left "
+                    "out, as you asked.",
+                    "leaving out analogies from your interests",
+                )
+            )
+        if "prefers_direct_explanations" in preferences:
+            wishes.append(
+                _Wish(
+                    lambda info: info.dialogue_style == "Socratic",
+                    "Approaches built on guiding questions are left out, as you asked.",
+                    "your preference for direct explanations",
+                )
+            )
+        if "prefers_guiding_questions" in preferences:
+            wishes.append(
+                _Wish(
+                    lambda info: info.dialogue_style == "Direct",
+                    "Approaches that explain everything outright are left out, "
+                    "as you asked.",
+                    "your preference for guiding questions",
+                )
+            )
+        return wishes
+
     def _allowed(
         self, records: LearnerRecords, approaches: dict[str, ApproachInfo]
     ) -> tuple[list[str], list[str]]:
-        """The approaches that fit this learner, and why any were left out."""
-        preferences = self._preferences(records)
-        shorter = any(a.kind == "ShorterSessions" for a in records.accommodations)
-        allowed: list[str] = []
-        notes: set[str] = set()
-        for iri, info in sorted(approaches.items()):
-            if "no_interest_analogies" in preferences and info.uses_interest_analogies:
-                notes.add(
-                    "Approaches that use analogies from your interests are left out"
-                )
-            elif (
-                "prefers_direct_explanations" in preferences
-                and info.dialogue_style == "Socratic"
-            ):
-                notes.add("Approaches built on guiding questions are left out")
-            elif (
-                "prefers_guiding_questions" in preferences
-                and info.dialogue_style == "Direct"
-            ):
-                notes.add("Approaches that explain everything outright are left out")
-            elif shorter and info.session_length == "LongSession":
-                notes.add("Approaches that need long sessions are left out")
-            else:
-                allowed.append(iri)
-        if not allowed:
-            return sorted(approaches), []
-        return allowed, sorted(notes)
+        """The approaches that fit this learner, and what the learner is told.
+
+        When no approach fits everything on the profile, the least weighty
+        wish is set aside, then the next, until something fits; the learner
+        is told which gave way.
+        """
+        wishes = self._wishes(records)
+        aside: list[str] = []
+        while True:
+            allowed = [
+                iri
+                for iri, info in sorted(approaches.items())
+                if not any(wish.rules_out(info) for wish in wishes)
+            ]
+            if allowed:
+                break
+            aside.append(wishes.pop().set_aside)
+        notes = [
+            wish.left_out
+            for wish in wishes
+            if any(wish.rules_out(info) for info in approaches.values())
+        ]
+        notes += [
+            f"No approach fits everything on your profile, so {what} is set aside "
+            "for now."
+            for what in aside
+        ]
+        return allowed, notes
 
     def _concepts_of(
         self, question: str, packs: dict[str, Pack | None]
@@ -611,9 +705,9 @@ class Engine:
         """What each of the learner's decisions counts for, by context."""
         stand_ins = self._stand_ins(records)
         seen: set[str] = set()
-        found: dict[str, list[Outcome]] = {"first": [], "retry": []}
+        found: dict[str, list[Outcome]] = {"first": [], "later": []}
         for decision in sorted(records.decisions, key=lambda d: d.number):
-            context = "retry" if decision.concept in seen else "first"
+            context = "later" if decision.concept in seen else "first"
             seen.add(decision.concept)
             outcome = bandit.outcome_of(
                 decision.approach,
@@ -629,31 +723,64 @@ class Engine:
         """Results of other learners in the same age band, in the same context.
 
         Used only when at least a set number of other learners have results.
-        What is held about them is read and changed under one lock, so a
-        learner deleted while everyone is being read is still forgotten.
+        """
+        others = [
+            list(by_context[context])
+            for other_id, by_context in self._band(records.age_band).items()
+            if other_id != records.learner_id and by_context[context]
+        ]
+        if len(others) < self._settings.least_similar_learners:
+            return []
+        return [outcome for outcomes in others for outcome in outcomes]
+
+    def _band(self, band: str) -> dict[str, dict[str, list[Outcome]]]:
+        """Every learner in an age band and what their decisions count for.
+
+        Held in memory and kept in step by ``_remember`` and ``_forget``. Once
+        a minute it is also read afresh from the store. That reading takes
+        long with many learners, so it holds no lock that a write needs: an
+        answer is never kept waiting by it. What is saved or deleted in the
+        meantime is noted and put right before the fresh reading is used, so
+        a learner deleted while everyone is being read is still forgotten.
+        While one request reads afresh, others in the band use what is held.
         """
         with self._similar_lock:
             now = monotonic_clock.monotonic()
-            cached = self._similar.get(records.age_band)
-            if cached is None or cached[0] <= now:
+            cached = self._similar.get(band)
+            if cached is not None and (cached[0] > now or band in self._rebuilding):
+                return dict(cached[1])
+            turn = self._rebuild_turns.setdefault(band, threading.Lock())
+        with turn:
+            with self._similar_lock:
+                now = monotonic_clock.monotonic()
+                cached = self._similar.get(band)
+                if cached is not None and cached[0] > now:
+                    return dict(cached[1])
+                changes = self._rebuilding[band] = _Rebuild()
+            try:
                 learners: dict[str, dict[str, list[Outcome]]] = {}
                 for name in self._store.graphs(self._v.learner_graphs):
                     other_id = name.removeprefix(self._v.learner_graphs)
                     other = model.read_learner(
                         self._v, other_id, self._store.read(name)
                     )
-                    if other is not None and other.age_band == records.age_band:
+                    if other is not None and other.age_band == band:
                         learners[other_id] = self._outcomes(other)
-                cached = (now + self._settings.similar_learners_cache_seconds, learners)
-                self._similar[records.age_band] = cached
-            others = [
-                list(by_context[context])
-                for other_id, by_context in cached[1].items()
-                if other_id != records.learner_id and by_context[context]
-            ]
-        if len(others) < self._settings.least_similar_learners:
-            return []
-        return [outcome for outcomes in others for outcome in outcomes]
+            except BaseException:
+                with self._similar_lock:
+                    del self._rebuilding[band]
+                raise
+            with self._similar_lock:
+                del self._rebuilding[band]
+                for gone in changes.forgotten:
+                    learners.pop(gone, None)
+                learners.update(changes.remembered)
+                until = (
+                    monotonic_clock.monotonic()
+                    + self._settings.similar_learners_cache_seconds
+                )
+                self._similar[band] = (until, learners)
+                return dict(learners)
 
     def forget_similar_learners(self) -> None:
         """Drop what is held about similar learners; it is read afresh when next needed."""
@@ -664,14 +791,21 @@ class Engine:
         with self._similar_lock:
             for _, learners in self._similar.values():
                 learners.pop(learner_id, None)
+            for changes in self._rebuilding.values():
+                changes.remembered.pop(learner_id, None)
+                changes.forgotten.add(learner_id)
 
     def _remember(self, records: LearnerRecords) -> None:
         """Keep what is held about similar learners in step with a change just saved."""
+        outcomes = self._outcomes(records)
         with self._similar_lock:
-            self._forget(records.learner_id)
             cached = self._similar.get(records.age_band)
             if cached is not None:
-                cached[1][records.learner_id] = self._outcomes(records)
+                cached[1][records.learner_id] = outcomes
+            changes = self._rebuilding.get(records.age_band)
+            if changes is not None:
+                changes.forgotten.discard(records.learner_id)
+                changes.remembered[records.learner_id] = outcomes
 
     def approach_beliefs(
         self, learner_id: str, context: str = "first"
@@ -753,7 +887,7 @@ class Engine:
             )
 
             context = (
-                "retry"
+                "later"
                 if any(d.concept == concept for d in records.decisions)
                 else "first"
             )
@@ -771,6 +905,7 @@ class Engine:
                 similar,
                 own,
                 context,
+                all(self._secure(records, p) for p in pack.concepts.requires[concept]),
             )
             now = self._clock()
             node = model.add_decision(
@@ -835,32 +970,36 @@ class Engine:
         similar: list[Outcome],
         own: list[Outcome],
         context: str,
+        ready: bool,
     ) -> str:
-        """The plain-English reason stored with the decision. Every part of it must be true."""
-        label = pack.labels[concept]
-        if reason == "carry_on":
-            first = f"Carrying on with {label}, because you have started it and it is not secure yet."
-        elif reason == "back":
-            first = (
-                f"Going back to {label}, because recent answers suggest it is not secure "
-                "and later topics build on it."
-            )
-        elif pack.concepts.requires[concept]:
-            first = (
-                f"Next is {label}, because you are secure on everything it builds on."
-            )
-        else:
-            first = f"Starting with {label}, because nothing else in this subject comes before it."
+        """The plain-English reason stored with the decision. Every part of it must be true.
 
+        ``context`` is "first" for the first decision on a concept and "later"
+        for every one after it, whether the next step of the same lesson or a
+        going over again. ``ready`` says whether everything the concept builds
+        on is secure.
+        """
+        first = why_this_concept(
+            pack.labels[concept],
+            reason,
+            builds_on_something=bool(pack.concepts.requires[concept]),
+            ready=ready,
+        )
         second = {
-            "learn": "It is new to you, so we begin by teaching it.",
+            "learn": (
+                "You have not had a lesson on it yet, so we begin by teaching it."
+                if context == "first"
+                else "You have not answered anything in a lesson on it yet, so we "
+                "begin by teaching it."
+            ),
             "practise": "Practice is pitched so that you get about three in four right.",
             "explain": "You can do it; the next step is to explain why it works.",
         }[activity]
 
         third = f'The approach is "{approaches[choice.approach].label}", because '
-        third += self._because(arms, choice, similar, own, context) + "."
-        fourth = "".join(f" {note}, as you asked." for note in notes)
+        left_out = len(arms) < len(approaches)
+        third += self._because(arms, choice, similar, own, context, left_out) + "."
+        fourth = "".join(f" {note}" for note in notes)
         return f"{first} {second} {third}{fourth}"
 
     @staticmethod
@@ -880,18 +1019,21 @@ class Engine:
         similar: list[Outcome],
         own: list[Outcome],
         context: str,
+        some_left_out: bool,
     ) -> str:
         """Why this approach, said only from what has really happened.
 
-        ``own`` holds the learner's results in this context only: a first
-        lesson and a later go at a topic are judged apart, and the words say
-        so. ``similar`` holds the results of learners like them, and an
+        ``own`` holds the learner's results in this context only: the first
+        step on a topic and the later ones are judged apart, and the words
+        say so. ``similar`` holds the results of learners like them, and an
         approach is said to have worked for those learners only if it was
         tried with them and went at least as well as any other.
         """
         went = self._went(own)
         if len(arms) == 1:
-            return "it is the one approach that fits your preferences"
+            if some_left_out:
+                return "it is the only approach left once the others are left out"
+            return "it is the only approach there is for now"
         if choice.approach in went:
             mine = went[choice.approach]
             if len(went) > 1 and mine >= max(went.values()):
@@ -921,8 +1063,8 @@ class Engine:
             return "it has worked well for learners like you"
         usual = self._v.base + "approach/" + self._settings.default_approach
         unknown = "we do not yet know what suits you"
-        if context == "retry":
-            unknown += " when you come back to a topic"
+        if context == "later":
+            unknown += " once a topic is under way"
         if choice.approach == usual:
             return f"{unknown}, and this is our usual starting point"
         return f"{unknown}, and trying this one will help us find out"

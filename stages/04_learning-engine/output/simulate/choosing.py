@@ -16,6 +16,14 @@ A lesson's stand-in is entered as soon as the lesson is over, though one of
 its two parts is a recall a day later: every lesson here is at least a day
 before the learner's next.
 
+Two things are simpler here than in the engine, and the report says so. The
+engine judges a concept's first decision apart from every later decision on
+it, and a lesson there is several decisions (learn, practise, explain). Here
+a lesson is one decision, so the "later" decisions are only concepts taught
+again after a failed test. And every lesson here gets both parts of the
+stand-in, where the engine gives the recall part only to the latest decision
+on a concept before the answer that shows the recall.
+
 The ledger below only
 keeps running totals so that a run of many learners stays quick; a test
 checks that it gives the beliefs the engine gives for the same history.
@@ -242,7 +250,7 @@ def run(
 
             for _ in range(world.lessons_per_week):
                 if mine.again:
-                    concept, context = mine.again.popleft(), "retry"
+                    concept, context = mine.again.popleft(), "later"
                 else:
                     concept, context = mine.next_concept, "first"
                     mine.next_concept += 1
@@ -259,7 +267,7 @@ def run(
                     )
                     approach = bandit.sample(arms, rng)
                 luck = luck_of(seed, learner.number, mine.lessons)
-                learned = is_learned(world, learner, approach, context == "retry", luck)
+                learned = is_learned(world, learner, approach, context == "later", luck)
                 if policy not in LEARNS_NOTHING:
                     grade, next_day = soon_after(
                         world, learner, approach, learned, luck

@@ -18,8 +18,8 @@ It builds the subject-agnostic engine behind the spec's REST API (`stages/01_spe
 
 1. **Privacy.** A learner's data is only ever in that learner's named graph. No query runs without naming its graphs. Deleting a learner drops the graph and removes their part in other learners' starting beliefs, also when the delete arrives while everyone's results are being read. Similar learners' results are used only when five or more have some; that is a head count and does not hide one learner's result from someone who can watch a starting point before and after it (see `review.md`, item 7). A learner id is 12 random characters. Error messages and the "why" never carry an address of the store or of another learner. The container keeps no access log, because a request's address holds the learner's id.
 2. **The maths.** BKT values are hand-worked in `test_bkt.py`. FSRS is compared with py-fsrs 6.3.4 in `test_fsrs.py`. The reward is the spec's formula. The stand-in is the two things the spec names (the grade of the learner's explanations, and unaided recall a day or more later); a right answer in the lesson counts for nothing. It is replaced, not added to, when the real result arrives.
-3. **Check before write.** Every path that writes a learner's graph goes through `Engine._save`, which validates first. The API tests re-validate the stored graph after writes with the whole of stage 02's checks, and one test spoils a stored graph and checks that every kind of write is then refused and nothing changes.
-4. **The contract.** Every body is a tagged union with `kind`. Errors have one shape, including an address or method the API does not have (404, 405) and a fault inside the engine (500, with no detail). Text, lists, durations and times a client sends are bounded. A profile correction changes the next decision. Every decision is stored with its alternatives and a plain-English why, and each sentence of the why is tied to what has really happened with this learner or with learners like them.
+3. **Check before write.** Every path that writes a learner's graph goes through `Engine._save`, which validates first. The API tests re-validate the stored graph after writes with the whole of stage 02's checks, and one test spoils a stored graph and checks that every kind of request that writes (an answer, a hint, a grade, a confidence rating, a next step, a reward, and each kind of correction) is then refused and nothing changes.
+4. **The contract.** Every body is a tagged union with `kind`. Errors have one shape, including an address or method the API does not have (404, 405) and a fault inside the engine (500, with no detail). Text, lists, durations and times a client sends are bounded. A profile correction changes the next decision. Every decision is stored with its alternatives and a plain-English why, and each sentence of the why is tied to what has really happened with this learner or with learners like them. Two reviews each found untrue sentences in states the tests had not reached, so treat "every sentence is true" as a claim still to attack, not as shown.
 5. **The simulation.** Is the comparison fair, and does the report say only what the numbers support?
 6. **The tests themselves.** Would each test fail if the thing it names broke?
 
@@ -27,7 +27,7 @@ It builds the subject-agnostic engine behind the spec's REST API (`stages/01_spe
 
 From the workspace root:
 
-- `uv run pytest stages/04_learning-engine/output/engine`: 410 passed (about three minutes).
+- `uv run pytest stages/04_learning-engine/output/engine`: 442 passed (about three minutes).
 - `uv run pyright stages/04_learning-engine/output`: 0 errors.
 - `uv run ruff check stages/04_learning-engine/output`: clean.
 - The simulation behind the report: see the end of `simulation-report.md`.
@@ -61,7 +61,20 @@ The reviewer (Opus 5.5, xhigh) found 2 blockers and 10 lesser faults. All are fi
 - **A preference in the learner's words** longer than about 450 characters was refused by the data model with an unhelpful message. The limit is now 400, checked at the door.
 - **A store that answers 404 for a graph that is not there** is read as an empty graph. Whether GraphDB does this is still unverified.
 
-**A slip in this round.** Four small pieces were written a few minutes before their tests rather than after: `bandit.stand_in_value`, the new `bandit.outcome_of`, the 100-year cap in `fsrs.interval_days`, and the new settings in `config.py`. Their tests were written straight after and pass, but none of them was seen to fail first. Everything else in this round was test first.
+## The second adversarial review, and what changed
+
+The reviewer confirmed the 12 findings of the first round as fixed or disclosed, found no blocker, and found 5 new faults, 4 of them brought in by the first round's fixes or left by them.
+
+- **The why still said untrue things in some states.** "It is not secure yet" to a learner who could plainly do it and had only explaining left; "it is new to you" on a second step with no answer in between; "when you come back to a topic" for the next step of the same lesson; "as you asked" for something a teacher set; "fits your preferences" for a learner with none; "recent answers suggest" after the learner's own "I don't know this". Each has its own test in `test_why.py` now, and the sentence about which concept comes next is a small function (`why_this_concept`) tested branch by branch. The second context is now called "later" in the code, because it covers every decision on a concept after the first, not only a going over again.
+- **Preferences that ruled out every approach were silently ignored.** Now the least weighty gives way and the learner is told which: an accommodation outranks a preference, and "leave this out" outranks "I would rather". The order is my choice and is parked (`review.md`, item 17).
+- **Reading everyone afresh held up every write.** The first round put the cache of similar learners' results behind one lock and did the reading under it. The reading now holds no lock a write needs; what is saved or deleted meanwhile is noted and applied before the fresh reading is used. A test stops the reading half-way and checks that an answer goes through and a late result is not lost.
+- **A wrong repository name looked like "no such learner".** The first round read a 404 for a graph as an empty graph. A misspelled repository also answers 404, so an existing learner would have been reported missing and a delete would have seemed to work. After a 404 the adapter now asks the repository for its size, which a repository that is not there cannot answer, and reports the store as unavailable. Whether GraphDB answers this way is still unverified.
+- **The simulation's lessons are simpler than the engine's.** Disclosed in the report: one decision per lesson there, several per lesson in the engine.
+- Smaller: a fault inside the engine no longer reaches the web server's log with its message (which could name a learner); only the kind of fault and the place in the code are logged. Text that is only spaces is refused by field name. The API description now carries the 405 answer and the limits on an answer's time. The test that the check refuses writes now tries every kind of write.
+
+One slip in the second round: the wording for "the only approach left" was changed in the code a moment before its test was (a script that was to edit the test first stopped on an error, and the next step ran anyway). The test was put right straight after and passes; it was not seen to fail first.
+
+**A slip in the first round.** Four small pieces were written a few minutes before their tests rather than after: `bandit.stand_in_value`, the new `bandit.outcome_of`, the 100-year cap in `fsrs.interval_days`, and the new settings in `config.py`. Their tests were written straight after and pass, but none of them was seen to fail first. Everything else in that round was test first.
 
 ## What was not run
 
@@ -71,7 +84,7 @@ The reviewer (Opus 5.5, xhigh) found 2 blockers and 10 lesser faults. All are fi
 
 ## What a reader should know that is easy to miss
 
-- **Reading everyone inside a request.** A new learner's starting point comes from other learners' results. Those are kept in memory, and rebuilt at most once a minute per age band by reading every learner's graph, inside whichever request happens to need them next. With many learners that request will be slow. Nothing about this is tested at size.
+- **Reading everyone inside a request.** A new learner's starting point comes from other learners' results. Those are kept in memory, and read afresh at most once a minute per age band from every learner's graph, inside whichever next-step request happens to need them next. With many learners that one request will be slow. Other next-step requests in the band use what is already held meanwhile (the very first reading after a start makes them wait), and answers are never held up. Nothing about this is tested at size.
 - **The forgetting-rate fit is an approximation.** It scales each review's stability by a candidate speed instead of working each memory forward afresh under that speed (`fsrs.fit_speed`). The reviewer measured the exact fit as somewhat better on the simulation (an error of 0.26 against 0.30). The exact fit costs many times more; the choice is parked.
 - **A preference of kind "other"** is stored and shown back to the learner, and changes nothing the engine does. Only the three named preferences change the choice of approach.
 - **The test repository lives in the same GraphDB as the real one** in `docker-compose.yml`. The tests empty the repository they are pointed at and refuse one whose name does not contain "test", but nothing stops someone naming a real repository that way.
@@ -80,7 +93,7 @@ The reviewer (Opus 5.5, xhigh) found 2 blockers and 10 lesser faults. All are fi
 ## Where this differs from the stage's instructions or the spec
 
 - `shapes.ttl` from stage 02 is read at run time for check-before-write, though it is not in this stage's list of inputs.
-- The spec calls the chooser a contextual bandit over the learner's state and the concept. Here the context is small: per learner, and whether the concept is being taught for the first time or again. Similar learners are those in the same age band.
+- The spec calls the chooser a contextual bandit over the learner's state and the concept. Here the context is small: per learner, and whether this is the first decision on the concept or a later one (the next step of the same lesson, or a going over again). Similar learners are those in the same age band.
 - The spec says events are "xAPI shaped". The API's events are our own tagged union; they are stored as the xAPI-based records of stage 02's model.
 - Only the choice of teaching approach is stored as a decision. "Reviews first" and the diagnostic's choice of question are returned with a why but not stored, because the data model's decision record needs an approach.
 - The engine's rule for which concept is open (every prerequisite believed known at 0.85 or more) is looser than the map's "ready" (every prerequisite fully mastered, including retained). A learner can be taught a concept the map does not yet show as ready.

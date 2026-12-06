@@ -241,3 +241,23 @@ def test_a_store_that_answers_404_for_a_missing_graph_is_read_as_empty() -> None
     store.drop(SCRATCH)
     store.write(SCRATCH, some_graph())
     assert triples(store.read(SCRATCH)) == triples(some_graph())
+
+
+@pytest.mark.parametrize("missing", [200, 404])
+def test_a_repository_that_is_not_there_is_never_read_as_no_data(missing: int) -> None:
+    """A misspelled repository must look like a store that is down, not an empty one.
+
+    Otherwise an existing learner would be reported as "no such learner", and
+    a delete would seem to have worked while their data stayed where it was.
+    """
+    stand_in = StandIn("learning-platform", missing_graph_status=missing)
+    right = GraphDBStore(stand_in.client(), "learning-platform")
+    right.write(SCRATCH, some_graph())
+    wrong = GraphDBStore(stand_in.client(), "learning-platfrom")
+    with pytest.raises(StoreError):
+        wrong.read(SCRATCH)
+    with pytest.raises(StoreError):
+        wrong.drop(SCRATCH)
+    with pytest.raises(StoreError):
+        wrong.graphs("")
+    assert triples(right.read(SCRATCH)) == triples(some_graph())

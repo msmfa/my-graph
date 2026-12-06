@@ -155,6 +155,7 @@ class GraphDBStore:
             headers={"Accept": NTRIPLES},
         )
         if response.status_code == 404:
+            self._repository_must_be_there()
             return Graph()
         if not response.headers.get("content-type", "").startswith(NTRIPLES):
             raise StoreError("the graph store's answer was not a graph")
@@ -173,9 +174,21 @@ class GraphDBStore:
         )
 
     def drop(self, graph: str) -> None:
-        self._send(
+        response = self._send(
             "DELETE", "/rdf-graphs/service", missing_ok=True, params={"graph": graph}
         )
+        if response.status_code == 404:
+            self._repository_must_be_there()
+
+    def _repository_must_be_there(self) -> None:
+        """After a 404 for a graph: make sure it is the graph that is missing.
+
+        A misspelled repository also answers 404. Read as "no such graph",
+        that would make every learner look as if they did not exist, and a
+        delete look as if it had worked. Asking the repository its size
+        tells the two apart: a repository that is not there cannot answer.
+        """
+        self._send("GET", "/size")
 
     def graphs(self, prefix: str) -> list[str]:
         response = self._send("GET", "/contexts", headers={"Accept": RESULTS})

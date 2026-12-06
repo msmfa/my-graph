@@ -1,7 +1,8 @@
 """A stand-in for GraphDB's REST interface, for testing the adapter.
 
 It answers the few RDF4J protocol calls the adapter makes: the graph store
-(``rdf-graphs/service``), the list of contexts, and a query posted as a form.
+(``rdf-graphs/service``), the list of contexts, the repository's size, and a
+query posted as a form.
 It is written from the RDF4J REST API documentation, not from a running
 GraphDB, so it shows the adapter sends what the protocol asks for; it cannot
 show that GraphDB itself behaves as documented. The same tests run against a
@@ -100,6 +101,10 @@ class StandIn:
                 self.memory.drop(graph)
                 return httpx.Response(204)
             return httpx.Response(405)
+
+        if path == f"{self._root}/size" and method == "GET":
+            count = sum(len(self.memory.read(name)) for name in self.memory.graphs(""))
+            return httpx.Response(200, text=str(count))
 
         if path == f"{self._root}/contexts" and method == "GET":
             if RESULTS not in accept:

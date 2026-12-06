@@ -20,7 +20,7 @@ It is a Python service (FastAPI). The app's own server is its only caller.
 | `POST /rewards` | The delayed result of an earlier decision |
 | `GET /decisions/{id}` | One stored decision: what was chosen, over what, and why |
 
-Every body carries a `kind` field. Every error, whatever its cause, is `{"kind": "error", "code": "not_found" | "invalid" | "store_unavailable" | "internal", "message": ...}`: 404 for something that is not there (an address the API does not have included), 422 for a request that does not fit (405 for a method an address does not take), 503 when the graph store cannot be reached, and 500 for a fault inside the engine, which says nothing of what went wrong. The full description is `../openapi.json`.
+Every body carries a `kind` field. Every error, whatever its cause, is `{"kind": "error", "code": "not_found" | "invalid" | "store_unavailable" | "internal", "message": ...}`: 404 for something that is not there (an address the API does not have included), 422 for a request that does not fit (405 for a method an address does not take), 503 when the graph store cannot be reached, and 500 for a fault inside the engine, which says nothing of what went wrong. For such a fault the log gets only the kind of fault and where in the code it happened, never its message, which could name a learner. The full description is `../openapi.json`.
 
 What a client sends is bounded: an answer's text to 4,000 characters, something in the learner's own words to 400, an address or id to 500, interests to 20 and accommodations to 12, an answer's duration to a day. An answer's time needs a time zone and must lie between 366 days ago and 5 minutes ahead of the engine's clock.
 
@@ -84,4 +84,5 @@ The settings are environment variables, listed in `../.env.example`.
 - **It has not met a real GraphDB.** See `../review.md`.
 - **It keeps no access log in its container**, because a request's address holds the learner's id. Started by hand with uvicorn, pass `--no-access-log` too.
 - **A preference of kind "other" is stored and shown, and changes nothing.** See `../review.md`.
+- **When the profile rules out every approach**, the least weighty wish is set aside and the learner is told which. See `../review.md`, item 17.
 - **Writes slow down as a learner's history grows**, because the whole graph is checked and rewritten on every event. See `../review.md`, "write load".

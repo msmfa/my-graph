@@ -6,8 +6,10 @@ the same shape as every other body: ``{"kind": "error", "code", "message"}``.
 
 from __future__ import annotations
 
+import logging
 import os
 import random
+import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -16,6 +18,7 @@ from fastapi import Body, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from engine import schemas
 from engine.config import EngineSettings
@@ -27,6 +30,10 @@ ERRORS: dict[int | str, dict[str, object]] = {
     404: {
         "model": schemas.Error,
         "description": "No such learner, pack, attempt or decision.",
+    },
+    405: {
+        "model": schemas.Error,
+        "description": "This address does not take that method.",
     },
     422: {
         "model": schemas.Error,
@@ -43,10 +50,55 @@ ERRORS: dict[int | str, dict[str, object]] = {
 }
 
 
+LOG = logging.getLogger("engine")
+
+
 def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(
         status_code=status, content={"kind": "error", "code": code, "message": message}
     )
+
+
+class _Faults:
+    """Turns any fault inside the engine into an error of the one shape.
+
+    It sits inside the web server's own handling of faults, which would
+    otherwise write the whole fault to the log. A fault's message can name a
+    learner or the graph store's address, and deleting a learner must leave
+    nothing of them behind, so the log is given only the kind of fault and
+    where in the code it happened.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        started = False
+
+        async def sending(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self._app(scope, receive, sending)
+        except Exception as fault:  # noqa: BLE001 - every fault leaves in one shape
+            steps = traceback.extract_tb(fault.__traceback__)[-4:]
+            where = ", ".join(
+                f"{Path(step.filename).name}:{step.lineno} in {step.name}"
+                for step in steps
+            )
+            LOG.error(
+                "a fault inside the engine: %s at %s", type(fault).__name__, where
+            )
+            if not started:
+                answer = _error(
+                    500, "internal", "something went wrong inside the engine"
+                )
+                await answer(scope, receive, send)
 
 
 def _where(location: tuple[object, ...]) -> str:
@@ -95,10 +147,7 @@ def create_app(engine: Engine) -> FastAPI:
             return _error(405, "invalid", "this address does not take that method")
         return _error(error.status_code, "invalid", "the request could not be read")
 
-    @app.exception_handler(Exception)
-    def _fault(request: Request, error: Exception) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        # Say nothing of what went wrong: the detail may name a learner or a host.
-        return _error(500, "internal", "something went wrong inside the engine")
+    app.add_middleware(_Faults)
 
     @app.post(
         "/learners",

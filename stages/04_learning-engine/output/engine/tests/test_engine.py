@@ -142,7 +142,7 @@ def test_learners_of_another_age_are_not_similar(
 def test_fewer_than_five_similar_learners_are_not_used(
     client: TestClient, engine: Engine
 ) -> None:
-    """So that no one learner's results can be read off another's starting point."""
+    """A head count: a starting point never rests on fewer than five other learners."""
     for _ in range(4):
         taught_socratically(client, went_well=True)
     learner_id = new_learner(client, **ADULT)
@@ -273,7 +273,7 @@ def reward(client: TestClient, decision_id: str, good: float) -> None:
     assert response.status_code == 200, response.text
 
 
-def test_first_teaching_and_teaching_again_are_judged_apart(
+def test_a_topics_first_step_and_its_later_steps_are_judged_apart(
     client: TestClient, engine: Engine
 ) -> None:
     learner_id = new_learner(client, **ADULT)
@@ -285,13 +285,13 @@ def test_first_teaching_and_teaching_again_are_judged_apart(
     first = next_step(client, learner_id)
     reward(client, first["decision_id"], 1.0)
     assert same(engine.approach_beliefs(learner_id, "first"), {SOCRATIC: Arm(3.0, 1.0)})
-    assert same(engine.approach_beliefs(learner_id, "retry"), start)
+    assert same(engine.approach_beliefs(learner_id, "later"), start)
 
     again = next_step(client, learner_id)
     assert again["concept"] == first["concept"]
     reward(client, again["decision_id"], 0.0)
     assert same(engine.approach_beliefs(learner_id, "first"), {SOCRATIC: Arm(3.0, 1.0)})
-    assert same(engine.approach_beliefs(learner_id, "retry"), {SOCRATIC: Arm(2.0, 2.0)})
+    assert same(engine.approach_beliefs(learner_id, "later"), {SOCRATIC: Arm(2.0, 2.0)})
 
 
 # ----------------------------------------------- what fits this learner
@@ -327,37 +327,64 @@ def test_a_learner_who_needs_shorter_sessions_is_not_given_long_ones(
 def test_nothing_is_written_when_the_check_refuses(
     client: TestClient, store: GraphStore, validator: Validator
 ) -> None:
-    """Rule 6: a graph that fails stage 02's checks never reaches the store."""
+    """Rule 6: a graph that fails stage 02's checks never reaches the store.
+
+    Every kind of request that writes is tried: an answer, each later event
+    on an answer, a next step, a reward, and each kind of correction.
+    """
     learner_id = new_learner(client)
+    step = next_step(client, learner_id)
+    answer = client.post(
+        "/events",
+        json=attempt(learner_id, "gradient-recall", decision_id=step["decision_id"]),
+    ).json()
     name = f"{BASE}graph/learner/{learner_id}"
     spoiled = store.read(name)
     me = URIRef(f"{BASE}learner/{learner_id}")
-    spoiled.add(
-        (me, LP.ageBand, LP.Age13to15)
-    )  # a second age band: the shapes allow one
+    # A second age band: the shapes allow one.
+    spoiled.add((me, LP.ageBand, LP.Age13to15))
     store.write(name, spoiled)
     assert validator.learner_findings(learner_id, store) != []
     before = set(store.read(name))
 
-    for response in (
-        client.post("/events", json=attempt(learner_id, "gradient-recall")),
-        client.post(
-            "/sessions/s/next-step",
-            json={
-                "kind": "next_step_request",
-                "learner_id": learner_id,
-                "pack": PACK_SLUG,
-            },
+    profile = f"/learners/{learner_id}/profile"
+    asking = {"kind": "next_step_request", "learner_id": learner_id, "pack": PACK_SLUG}
+    known = {"pack": PACK_SLUG, "concept": concept("gradient-of-a-curve")}
+    later = {"attempt_id": answer["attempt_id"]}
+    outcome = {
+        "kind": "delayed_outcome",
+        "decision_id": step["decision_id"],
+        "delayed_recall": 1.0,
+        "transfer_success": 1.0,
+        "hint_use": 0.0,
+    }
+    writes = {
+        "answer": lambda: client.post(
+            "/events", json=attempt(learner_id, "gradient-recall")
         ),
-        client.patch(
-            f"/learners/{learner_id}/profile",
-            json={"kind": "preference", "preference": "no_interest_analogies"},
+        "hint": lambda: client.post("/events", json={"kind": "hint", **later}),
+        "grade": lambda: client.post(
+            "/events", json={"kind": "self_explanation_grade", "score": 0.5, **later}
         ),
-    ):
-        assert response.status_code == 422, response.text
-        assert response.json()["code"] == "invalid"
-        assert "data model" in response.json()["message"]
-        assert set(store.read(name)) == before
+        "confidence": lambda: client.post(
+            "/events", json={"kind": "confidence_rating", "confidence": 0.5, **later}
+        ),
+        "next step": lambda: client.post("/sessions/s/next-step", json=asking),
+        "reward": lambda: client.post("/rewards", json=outcome),
+        "preference": lambda: client.patch(
+            profile, json={"kind": "preference", "preference": "no_interest_analogies"}
+        ),
+        "knows": lambda: client.patch(profile, json={"kind": "knows_this", **known}),
+        "does not know": lambda: client.patch(
+            profile, json={"kind": "does_not_know_this", **known}
+        ),
+    }
+    for what, write in writes.items():
+        response = write()
+        assert response.status_code == 422, (what, response.text)
+        assert response.json()["code"] == "invalid", what
+        assert "data model" in response.json()["message"], what
+        assert set(store.read(name)) == before, what
 
 
 # ------------------------------------------------------------- housekeeping
@@ -428,6 +455,90 @@ def test_a_learner_deleted_while_everyone_is_being_read_does_not_linger(
         assert not store.delete.is_alive()
         # Four are left, too few to use: nothing of the deleted learner is held.
         assert same(engine.approach_beliefs(observer), UNINFORMED)
+
+
+class StoppingStore(InMemoryStore):
+    """Stops just after reading one learner's graph, until told to go on."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stop_after: str | None = None
+        self.stopped = threading.Event()
+        self.go_on = threading.Event()
+
+    def read(self, graph: str) -> Graph:
+        found = super().read(graph)
+        if self.stop_after is not None and graph.endswith(self.stop_after):
+            self.stop_after = None
+            self.stopped.set()
+            assert self.go_on.wait(timeout=20)
+        return found
+
+
+def test_reading_everyone_holds_up_no_ones_answer_and_loses_no_result(
+    validator: Validator, clock: Clock
+) -> None:
+    """While everyone's results are being read afresh, writes carry on.
+
+    And a result saved in the meantime is in what is held afterwards, though
+    the reading had already passed that learner by.
+    """
+    store = StoppingStore()
+    seed(store)
+    engine = Engine(
+        store=store,
+        validator=validator,
+        settings=EngineSettings(),
+        clock=clock,
+        rng=random.Random(5),
+    )
+    with TestClient(create_app(engine)) as client:
+        for _ in range(5):
+            taught_socratically(client, went_well=True)
+        late = new_learner(client, **ADULT)
+        client.patch(
+            f"/learners/{late}/profile",
+            json={"kind": "preference", "preference": "prefers_guiding_questions"},
+        )
+        undecided = next_step(client, late)
+        observer = new_learner(client, **ADULT)
+        writer = new_learner(client, age_band="Age13to15")
+    engine.forget_similar_learners()  # as if the minute had passed
+
+    store.stop_after = late
+    reading = threading.Thread(target=engine.approach_beliefs, args=(observer,))
+    reading.start()
+    assert store.stopped.wait(timeout=20)
+
+    def write() -> None:
+        engine.record_event(
+            schemas.AttemptEvent.model_validate(attempt(writer, "gradient-recall"))
+        )
+        engine.record_reward(
+            schemas.DelayedOutcome(
+                kind="delayed_outcome",
+                decision_id=undecided["decision_id"],
+                delayed_recall=0.0,
+                transfer_success=0.0,
+                hint_use=1.0,
+            )
+        )
+
+    writing = threading.Thread(target=write)
+    writing.start()
+    writing.join(timeout=10)
+    held_up = writing.is_alive()
+    store.go_on.set()
+    reading.join(timeout=10)
+    writing.join(timeout=10)
+    assert not held_up, "an answer waited for everyone to be read"
+    assert not reading.is_alive()
+    # Five good results and the late poor one, counted as four at most.
+    good = 4 * 5 / 6
+    assert same(
+        engine.approach_beliefs(observer),
+        {WORKED: Arm(1.0, 1.0), SOCRATIC: Arm(1 + good, 1 + 4 - good)},
+    )
 
 
 # --------------------------------------------------- a pack republished

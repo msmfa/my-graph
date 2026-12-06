@@ -7,6 +7,7 @@ learner's graph must still pass all of stage 02's checks.
 from __future__ import annotations
 
 import json
+import logging
 import random
 import re
 from datetime import UTC, datetime
@@ -860,16 +861,28 @@ def test_an_unknown_address_and_a_wrong_method_are_errors_of_the_one_shape(
 
 
 def test_a_fault_inside_the_engine_is_an_error_of_the_one_shape(
-    engine: Engine, monkeypatch: pytest.MonkeyPatch
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Neither the answer nor the log says what went wrong: it may name a learner."""
+
     def broken(learner_id: str) -> None:
-        raise RuntimeError("secret detail at http://graphdb.internal:7200")
+        raise RuntimeError(f"secret about {learner_id} at http://graphdb.internal:7200")
 
     monkeypatch.setattr(engine, "profile", broken)
-    with TestClient(create_app(engine), raise_server_exceptions=False) as client:
+    with caplog.at_level(logging.DEBUG), TestClient(create_app(engine)) as client:
         response = client.get(f"/learners/{FIXTURE_LEARNER}/profile")
     assert is_error(response, 500, "internal")
     assert "secret" not in response.text and "graphdb" not in response.text
+    # What the engine's side wrote; the test's own client logs the address it asked for.
+    logged = "\n".join(
+        record.getMessage() + str(record.exc_text or "") + str(record.exc_info or "")
+        for record in caplog.records
+        if not record.name.startswith("httpx")
+    )
+    # The log says that something broke, what kind of fault, and where in the code.
+    assert "RuntimeError" in logged and "broken" in logged
+    for private in ("secret", "graphdb", FIXTURE_LEARNER):
+        assert private not in logged
 
 
 @pytest.mark.parametrize(
@@ -1003,7 +1016,7 @@ def test_the_why_never_says_an_approach_worked_when_it_did_not(
         _, second, third = steps
         assert "worked" not in second["why"], second["why"]
         assert "gone well for you" not in second["why"], second["why"]
-        assert "when you come back to a topic" in second["why"], second["why"]
+        assert "once a topic is under way" in second["why"], second["why"]
         assert "worked" not in third["why"], third["why"]
         if third["approach"] == second["approach"]:
             assert "has not gone well" in third["why"], third["why"]
@@ -1040,3 +1053,51 @@ def test_the_why_says_worked_best_only_of_the_best_of_those_tried(
         )
         tried.add(step["approach"])
     assert seen_best
+
+
+# ------------------------------------------------- text that says nothing
+
+
+@pytest.mark.parametrize("blank", [" ", "\t\n", "\u00a0\u00a0"], ids=repr)
+def test_text_that_is_only_spaces_is_refused_by_field(
+    client: TestClient, blank: str
+) -> None:
+    created = client.post("/learners", json={**NEW_LEARNER, "interests": [blank]})
+    assert is_error(created, 422, "invalid")
+    assert "interests" in created.json()["message"]
+    learner_id = new_learner(client)
+    for body in (
+        {"kind": "preference", "preference": "other", "statement": blank},
+        {
+            "kind": "knows_this",
+            "pack": PACK_SLUG,
+            "concept": concept("gradient-of-a-curve"),
+            "statement": blank,
+        },
+    ):
+        response = client.patch(f"/learners/{learner_id}/profile", json=body)
+        assert is_error(response, 422, "invalid")
+        assert "statement" in response.json()["message"]
+
+
+def test_an_answer_that_took_minus_nought_seconds_took_nought(
+    client: TestClient, store: GraphStore, validator: Validator
+) -> None:
+    learner_id = new_learner(client)
+    response = client.post(
+        "/events", json=attempt(learner_id, "gradient-recall", duration_seconds=-0.0)
+    )
+    assert response.status_code == 200, response.text
+    assert_valid(store, validator, learner_id)
+
+
+def test_the_api_description_tells_a_client_the_limits_on_time_and_method(
+    client: TestClient,
+) -> None:
+    described = client.get("/openapi.json").json()
+    at = described["components"]["schemas"]["AttemptEvent"]["properties"]["at"]
+    for words in ("time zone", "5 minutes", "366 days"):
+        assert words in at["description"], at
+    for path in described["paths"].values():
+        for operation in path.values():
+            assert {"404", "405", "422", "500", "503"} <= set(operation["responses"])

@@ -34,11 +34,26 @@ def _readable(text: str) -> str:
     return text
 
 
+def _says_something(text: str) -> str:
+    """Refuse text that is nothing but spaces."""
+    if not text.strip():
+        raise ValueError("this is blank")
+    return text
+
+
+def _nought(value: float) -> float:
+    """Minus nought is nought."""
+    return value + 0.0
+
+
 Readable = Annotated[str, AfterValidator(_readable)]
 Address = Annotated[str, AfterValidator(_readable), Field(max_length=500)]
 """The address or id of something in the graph."""
 Statement = Annotated[
-    str, AfterValidator(_readable), Field(min_length=1, max_length=400)
+    str,
+    AfterValidator(_readable),
+    AfterValidator(_says_something),
+    Field(min_length=1, max_length=400),
 ]
 """Something in the learner's own words."""
 
@@ -78,7 +93,13 @@ class NewLearner(Body):
     kind: Literal["new_learner"]
     age_band: AgeBand
     interests: Annotated[
-        list[Annotated[Readable, Field(min_length=1, max_length=60)]],
+        list[
+            Annotated[
+                Readable,
+                AfterValidator(_says_something),
+                Field(min_length=1, max_length=60),
+            ]
+        ],
         Field(max_length=20),
     ] = []
     accommodations: Annotated[list[NewAccommodation], Field(max_length=12)] = []
@@ -286,15 +307,25 @@ class AttemptEvent(Body):
     """The decision the answer was made under. Leave out for a diagnostic or a review."""
     response: Annotated[Readable, Field(max_length=4000)]
     success: bool
-    duration_seconds: Annotated[float, Field(ge=0, le=86400, allow_inf_nan=False)]
+    duration_seconds: Annotated[
+        float, Field(ge=0, le=86400, allow_inf_nan=False), AfterValidator(_nought)
+    ]
     """How long the answer took. No answer takes longer than a day."""
     hints_used: Annotated[int, Field(ge=0, le=1000)] = 0
     confidence: Share | None = None
     explanation_score: Share | None = None
     error_type: ErrorType | None = None
     misconception: Address | None = None
-    at: datetime | None = None
-    """When the answer was given, with its time zone. Now, if left out."""
+    at: Annotated[
+        datetime | None,
+        Field(
+            description=(
+                "When the answer was given. It needs a time zone, and must lie "
+                "between 366 days ago and 5 minutes ahead of the engine's clock. "
+                "Now, if left out."
+            )
+        ),
+    ] = None
 
 
 class HintEvent(Body):

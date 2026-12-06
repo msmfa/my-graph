@@ -18,6 +18,8 @@ Nothing here is evidence about real learners. The world is made up and its rules
 
 The chooser, the reward (0.6 × delayed recall + 0.4 × transfer − 0.2 × hint use), the stand-in and the memory model are the engine's own functions. The simulation keeps running totals instead of reading every learner's graph, so that it stays quick; a test checks that those totals give exactly the beliefs the engine gives for the same history, and another test drives the real engine through its API until it learns from delayed results. A lesson's stand-in is entered as soon as the lesson is over, though one of its two parts is a recall a day later: every lesson here is at least a day before the learner's next.
 
+**Two things are simpler here than in the engine.** The engine judges the first decision on a concept apart from every later decision on it, and in the engine one lesson is several decisions (learn, practise, explain), each with its own choice of approach. Here a lesson is one decision, so the only "later" decisions are concepts taught again after a failed test. And every lesson here gets both parts of the stand-in, whereas the engine gives the recall part only to the latest decision on a concept before the answer that shows the recall. So the simulation exercises the engine's chooser, reward and stand-in functions, but not the way the engine splits a real lesson into steps; how well the chooser learns across those steps is untested.
+
 ## The chooser against the fixed default and against chance
 
 Means over 10 runs. The ± is the standard error of the gain.
