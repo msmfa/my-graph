@@ -13,13 +13,13 @@
 @prefix learner: <https://learning-platform.example/learner/> .
 
 # Well formed in itself, but in the wrong graph.
-learner:l-5c1r8t3z a lp:Learner ;
-    lp:pseudonymousId "l-5c1r8t3z" ;
+learner:l_5c1r8t3z a lp:Learner ;
+    lp:pseudonymousId "l_5c1r8t3z" ;
     lp:ageBand lp:Age16to17 .
 
-<https://learning-platform.example/learner/l-5c1r8t3z/attempt/1> a lp:Attempt ;
+<https://learning-platform.example/learner/l_5c1r8t3z/attempt/1> a lp:Attempt ;
     lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
-    lp:by learner:l-5c1r8t3z ;
+    lp:by learner:l_5c1r8t3z ;
     lp:about <question/power-rule-recall> ;
     xapi:timeStamp "2026-11-11T16:20:00Z"^^xsd:dateTime ;
     xapi:response "5x^4" ;

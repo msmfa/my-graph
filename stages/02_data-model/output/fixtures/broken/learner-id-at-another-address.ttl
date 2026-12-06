@@ -12,11 +12,11 @@
 @prefix pack: <https://learning-platform.example/pack/> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-<http://learning-platform.example/learner/l-7f3k9q2m> a prov:Person ;
+<http://learning-platform.example/learner/l_7f3k9q2m> a prov:Person ;
     rdfs:label "Reviewer B" .
 
 <activity/review-b> a lp:ReviewActivity ;
-    prov:wasAssociatedWith <http://learning-platform.example/learner/l-7f3k9q2m> ;
+    prov:wasAssociatedWith <http://learning-platform.example/learner/l_7f3k9q2m> ;
     prov:wasInformedBy <activity/draft> ;
     lp:decision lp:Accepted ;
     prov:endedAtTime "2026-11-04T10:00:00Z"^^xsd:dateTime .

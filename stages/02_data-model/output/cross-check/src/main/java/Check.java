@@ -41,9 +41,9 @@ public class Check {
   static final IRI APPROACHES = VF.createIRI(BASE + "graph/approaches");
   static final IRI CATALOG = VF.createIRI(BASE + "graph/catalog");
   static final IRI ONTOLOGY = VF.createIRI(BASE + "graph/ontology");
-  static final String LEARNER_ID = "l-7f3k9q2m";
+  static final String LEARNER_ID = "l_7f3k9q2m";
   static final IRI LEARNER = VF.createIRI(BASE + "graph/learner/" + LEARNER_ID);
-  static final String OTHER_ID = "l-9z9z9z9z";
+  static final String OTHER_ID = "l_9z9z9z9z";
   static final IRI OTHER_LEARNER = VF.createIRI(BASE + "graph/learner/" + OTHER_ID);
 
   /** Which graphs each folder of queries is run over (named-graphs.md). */

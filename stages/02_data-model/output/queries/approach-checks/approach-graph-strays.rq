@@ -1,8 +1,9 @@
 # Check: the approaches graph holds teaching approaches and nothing else.
 # One row per node that is not a teaching approach, has any other type as
 # well, or whose address is not .../approach/{name} with a plain name
-# (lower-case letters, digits and hyphens). shapes.ttl then checks each
-# approach field by field.
+# (lower-case letters, digits and hyphens, so never a learner's id, which
+# has an underscore), or has white space in its address. shapes.ttl then
+# checks each approach field by field.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 
 SELECT DISTINCT ?node
@@ -21,5 +22,9 @@ WHERE {
     ?node ?anyProperty ?anyValue .
     FILTER (!isIRI(?node) || !REGEX(STR(?node), "^https://learning-platform\\.example/approach/[a-z0-9]+(-[a-z0-9]+)*$"))
   }
+  UNION
+  { ?node ?anyProperty ?anyValue . FILTER (isIRI(?node) && REGEX(STR(?node), "\\s")) }
+  UNION
+  { ?node ?anyProperty ?spaced .   FILTER (isIRI(?spaced) && REGEX(STR(?spaced), "\\s")) }
 }
 ORDER BY ?node

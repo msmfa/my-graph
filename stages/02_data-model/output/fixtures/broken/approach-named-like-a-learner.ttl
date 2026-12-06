@@ -1,0 +1,19 @@
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
+# a name is lower-case letters, digits and hyphens. A learner's id has an
+# underscore, so it can never be used as a name, here or anywhere else.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+approach:l_7f3k9q2m a lp:TeachingApproach ;
+    skos:prefLabel "An approach named after a learner" ;
+    lp:startsFrom lp:ConcreteFirst ;
+    lp:stepSize lp:MediumSteps ;
+    lp:dialogueStyle lp:Direct ;
+    lp:usesInterestAnalogies false ;
+    lp:usesContrastingCases false ;
+    lp:usesErroneousExamples false ;
+    lp:interleavingDose lp:NoInterleaving ;
+    lp:pacing lp:SteadyPace ;
+    lp:sessionLength lp:MediumSession .

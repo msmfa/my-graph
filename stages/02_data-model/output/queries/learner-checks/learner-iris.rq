@@ -7,6 +7,8 @@
 #     learner and concept: .../learner/{id}/mastery/{pack slug}/{concept name};
 #   - node that points at another learner's data;
 #   - node with no address at all (a blank node), and whatever points at it.
+#   - node whose address, or an address it points at, has white space in it
+#     (a line break at the end would slip past the other tests).
 # With these, dropping the learner's graph removes every mention of them,
 # and an address cannot carry a name, a date or a diagnosis.
 PREFIX lp:   <https://learning-platform.example/ontology#>
@@ -59,5 +61,9 @@ WHERE {
   { ?node ?anyProperty ?anyValue . FILTER (isBlank(?node)) }
   UNION
   { ?node ?anyProperty ?blank .    FILTER (isBlank(?blank)) }
+  UNION
+  { ?node ?anyProperty ?anyValue . FILTER (isIRI(?node) && REGEX(STR(?node), "\\s")) }
+  UNION
+  { ?node ?anyProperty ?spaced .   FILTER (isIRI(?spaced) && REGEX(STR(?spaced), "\\s")) }
 }
 ORDER BY ?node

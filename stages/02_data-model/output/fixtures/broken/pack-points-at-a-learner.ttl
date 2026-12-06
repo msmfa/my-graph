@@ -12,4 +12,4 @@
 @prefix learner: <https://learning-platform.example/learner/> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-<activity/draft> prov:wasAssociatedWith learner:l-7f3k9q2m .
+<activity/draft> prov:wasAssociatedWith learner:l_7f3k9q2m .

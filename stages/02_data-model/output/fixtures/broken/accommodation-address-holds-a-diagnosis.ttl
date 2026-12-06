@@ -2,7 +2,7 @@
 # what a learner's records are called is fixed (a kind and a number), so an
 # address cannot carry a diagnosis.
 
-@base <https://learning-platform.example/learner/l-7f3k9q2m/> .
+@base <https://learning-platform.example/learner/l_7f3k9q2m/> .
 @prefix lp:   <https://learning-platform.example/ontology#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix xapi: <https://w3id.org/xapi/ontology#> .
@@ -13,7 +13,7 @@
 @prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
 @prefix misconception: <https://learning-platform.example/pack/fixture-differentiation/misconception/> .
 
-learner:l-7f3k9q2m lp:accommodation <accommodation/adhd-diagnosed> .
+learner:l_7f3k9q2m lp:accommodation <accommodation/adhd-diagnosed> .
 
 <accommodation/adhd-diagnosed> a lp:Accommodation ;
     lp:accommodationType lp:FrequentBreaks ;

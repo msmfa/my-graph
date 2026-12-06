@@ -7,13 +7,15 @@
 #     with .../question/{name}/wrong/{n} for a wrong answer and
 #     .../material/{name}/block/{n} for a content block. A name is lower-case
 #     letters, digits and hyphens, so an address has no "..", no "%" and no
-#     other pack's or learner's address in it;
+#     other pack's or learner's address in it. A learner's id has an
+#     underscore, so it cannot be a name or part of one;
 #   - wrong answer that does not sit under its own question's address, or
 #     content block that does not sit under its own material's;
-#   - node with a name that has the form of a learner's id;
 #   - node that points at an address outside the pack, the approaches and
 #     the ontology;
 #   - node with no address at all (a blank node), and whatever points at it.
+#   - node whose address, or an address it points at, has white space in it
+#     (a line break at the end would slip past the other tests).
 # With this, no pack graph can name a learner by address, and two packs can
 # never claim the same content.
 PREFIX lp:   <https://learning-platform.example/ontology#>
@@ -58,11 +60,6 @@ WHERE {
   }
   UNION
   {
-    ?node ?anyProperty ?anyValue .
-    FILTER (isIRI(?node) && REGEX(STR(?node), "/l-[a-z0-9]{8,32}(/|$)"))
-  }
-  UNION
-  {
     ?node ?property ?target .
     FILTER (isIRI(?target) && ?property != rdf:type)
     FILTER (!REGEX(STR(?target), "^https://learning-platform\\.example/approach/[a-z0-9]+(-[a-z0-9]+)*$"))
@@ -76,5 +73,9 @@ WHERE {
   { ?node ?anyProperty ?anyValue . FILTER (isBlank(?node)) }
   UNION
   { ?node ?anyProperty ?blank .    FILTER (isBlank(?blank)) }
+  UNION
+  { ?node ?anyProperty ?anyValue . FILTER (isIRI(?node) && REGEX(STR(?node), "\\s")) }
+  UNION
+  { ?node ?anyProperty ?spaced .   FILTER (isIRI(?spaced) && REGEX(STR(?spaced), "\\s")) }
 }
 ORDER BY ?node

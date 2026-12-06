@@ -6,4 +6,4 @@
 @prefix pack: <https://learning-platform.example/pack/> .
 @prefix learner: <https://learning-platform.example/learner/> .
 
-learner:l-7f3k9q2m lp:liveGraph "Alex Example, 12 High Street" .
+learner:l_7f3k9q2m lp:liveGraph "Alex Example, 12 High Street" .

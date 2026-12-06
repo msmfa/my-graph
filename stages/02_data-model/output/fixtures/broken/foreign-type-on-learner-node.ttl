@@ -1,7 +1,7 @@
 # BROKEN ON PURPOSE. Added to the good learner fixture, this breaks one rule:
 # a node may not carry a type the model does not allow in a learner graph.
 
-@base <https://learning-platform.example/learner/l-7f3k9q2m/> .
+@base <https://learning-platform.example/learner/l_7f3k9q2m/> .
 @prefix lp:   <https://learning-platform.example/ontology#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix xapi: <https://w3id.org/xapi/ontology#> .

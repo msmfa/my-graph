@@ -1,7 +1,7 @@
 # BROKEN ON PURPOSE. Added to the good learner fixture, this breaks one rule:
 # a right answer has no error type.
 
-@base <https://learning-platform.example/learner/l-7f3k9q2m/> .
+@base <https://learning-platform.example/learner/l_7f3k9q2m/> .
 @prefix lp:   <https://learning-platform.example/ontology#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix xapi: <https://w3id.org/xapi/ontology#> .
@@ -17,7 +17,7 @@
 
 <attempt/93> a lp:Attempt ;
     lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
-    lp:by learner:l-7f3k9q2m ;
+    lp:by learner:l_7f3k9q2m ;
     lp:about question:power-rule-recall ;
     xapi:timeStamp "2026-11-12T16:20:00Z"^^xsd:dateTime ;
     xapi:response "5x^4" ;

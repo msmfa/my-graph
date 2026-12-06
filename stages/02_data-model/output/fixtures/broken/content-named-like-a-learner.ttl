@@ -10,7 +10,7 @@
 @prefix pack: <https://learning-platform.example/pack/> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-<source/l-7f3k9q2m> a lp:Source ;
+<source/l_7f3k9q2m> a lp:Source ;
     lp:citation "Fixture source C (made up for tests)." ;
     lp:licence "Ours" ;
     lp:passage "Page 1." .

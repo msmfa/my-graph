@@ -51,9 +51,9 @@ SCHEMA = Namespace("https://schema.org/")
 XSD_NS = Namespace("http://www.w3.org/2001/XMLSchema#")
 
 PACK = BASE + "pack/fixture-differentiation/"
-LEARNER_ID = "l-7f3k9q2m"
+LEARNER_ID = "l_7f3k9q2m"
 LEARNER = BASE + "learner/" + LEARNER_ID
-OTHER_LEARNER = BASE + "learner/l-2b8d4w6x"
+OTHER_LEARNER = BASE + "learner/l_2b8d4w6x"
 PACK_GRAPH = URIRef(BASE + "graph/pack/fixture-differentiation/0.1.0")
 PROPOSED_GRAPH = URIRef(BASE + "graph/proposed/fixture-differentiation")
 APPROACHES_GRAPH = URIRef(BASE + "graph/approaches")
@@ -500,6 +500,9 @@ PACK_CASES: dict[str, set[Finding]] = {
         Finding("pack-iris", PACK + "question/gradient-recall/wrong/9"),
         Finding("pack-iris", PACK + "material/normals-contrasting-case/block/9"),
     },
+    "pack-address-ending-in-a-line-break": {
+        Finding("pack-iris", PACK + "source/extra-notes\n"),
+    },
     "kind-at-another-kinds-address": {
         Finding("pack-iris", PACK + "question/not-a-question"),
     },
@@ -508,10 +511,9 @@ PACK_CASES: dict[str, set[Finding]] = {
     },
     # Privacy: no learner data, and no free-form data, in a pack graph.
     "learner-data-in-pack-graph": {
-        Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z"),
-        Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z/attempt/1"),
-        Finding("pack-iris", BASE + "learner/l-5c1r8t3z"),
-        Finding("pack-iris", BASE + "learner/l-5c1r8t3z/attempt/1"),
+        Finding("pack-graph-strays", BASE + "learner/l_5c1r8t3z"),
+        Finding("pack-graph-strays", BASE + "learner/l_5c1r8t3z/attempt/1"),
+        Finding("pack-iris", BASE + "learner/l_5c1r8t3z/attempt/1"),
     },
     "foreign-type-on-pack-node": {
         Finding("pack-graph-strays", PACK + "agent/reviewer-a"),
@@ -582,6 +584,9 @@ LEARNER_CASES: dict[str, set[Finding]] = {
     "record-for-another-packs-version": {
         Finding("pack-version-mismatch", LEARNER + "/attempt/89"),
         Finding("unpublished-pack-versions", LEARNER + "/attempt/89"),
+    },
+    "learner-address-ending-in-a-line-break": {
+        Finding("learner-iris", LEARNER + "/attempt/77\n"),
     },
     "record-for-an-unpublished-version": {
         Finding("unpublished-pack-versions", LEARNER + "/attempt/88"),
@@ -693,6 +698,9 @@ APPROACH_CASES: dict[str, set[Finding]] = {
     "approach-at-a-dot-segment-address": {
         Finding("approach-graph-strays", BASE + "approach/../learner/" + LEARNER_ID),
     },
+    "approach-named-like-a-learner": {
+        Finding("approach-graph-strays", BASE + "approach/" + LEARNER_ID),
+    },
     "note-in-the-approaches-graph": {
         Finding("approach-graph-strays", BASE + "approach/note"),
     },
@@ -713,6 +721,9 @@ CATALOG_CASES: dict[str, set[Finding]] = {
     },
     "live-version-not-published": {
         Finding("catalog-strays", BASE + "pack/another-pack"),
+    },
+    "pack-named-like-a-learner": {
+        Finding("catalog-strays", BASE + "pack/" + LEARNER_ID),
     },
     "published-but-nothing-live": {
         Finding("catalog-strays", BASE + "pack/another-pack"),
@@ -797,7 +808,7 @@ def test_no_kind_of_content_is_published_unreviewed(kind: str) -> None:
 def test_learner_address_must_be_built_from_the_pseudonymous_id() -> None:
     ds = load_dataset()
     ds.graph(LEARNER_GRAPH).set(
-        (URIRef(LEARNER), LP.pseudonymousId, Literal("l-someoneelse1"))
+        (URIRef(LEARNER), LP.pseudonymousId, Literal("l_someoneelse1"))
     )
     assert learner_findings(ds) == {Finding("learner-iris", LEARNER)}
 
@@ -1089,6 +1100,58 @@ def test_a_right_answer_cannot_be_a_conceptual_error() -> None:
     assert learner.value(attempt, LP.errorType) == LP.ConceptualError
     learner.set((attempt, XAPI.success, Literal(True)))
     assert learner_findings(ds) == {Finding(SHAPES, str(attempt), str(ONE_OF))}
+
+
+def test_a_learner_graph_cannot_be_checked_against_a_pack_that_is_not_there() -> None:
+    """With no pack in view the checks must object, not pass in silence."""
+    ds = load_dataset()
+    ds.graph(PACK_GRAPH).remove((None, None, None))
+    found = {f for f in learner_findings(ds) if f.check == "no-pack-in-view"}
+    assert len(found) == 29
+
+
+POINTERS: list[tuple[str, URIRef]] = [
+    ("/attempt/2", LP.about),
+    ("/attempt/2", LP.showedMisconception),
+    ("/attempt/2", LP.packGraph),
+    ("/decision/1", LP.forConcept),
+    ("/decision/1", LP.chosenApproach),
+    ("/decision/1", LP.alternative),
+    ("/correction/1", LP.forConcept),
+    ("/correction/1", LP.packGraph),
+]
+
+
+@pytest.mark.parametrize(
+    "case", POINTERS, ids=lambda case: f"{case[0]}:{short(case[1])}"
+)
+def test_a_pointer_with_a_line_break_in_it_is_refused(case: tuple[str, URIRef]) -> None:
+    node, path = URIRef(LEARNER + case[0]), case[1]
+    ds = load_dataset()
+    learner = ds.graph(LEARNER_GRAPH)
+    good = learner.value(node, path)
+    assert isinstance(good, URIRef)
+    learner.set((node, path, URIRef(str(good) + "\n")))
+    assert Finding("learner-iris", str(node)) in learner_findings(ds)
+
+
+def test_a_learners_id_cannot_be_used_as_a_name_anywhere() -> None:
+    """Names are letters, digits and hyphens; an id has an underscore.
+
+    So no address in a pack, the approaches or the catalog can hold an id,
+    whole or as part of a longer name, and a learner cannot point at
+    another learner through one.
+    """
+    name = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+    for learner_id in (LEARNER_ID, LEARNER_ID + "-notes", "notes-" + LEARNER_ID):
+        assert not name.fullmatch(learner_id)
+    ds = load_dataset()
+    other = OTHER_LEARNER.rsplit("/", 1)[-1]
+    decision = URIRef(LEARNER + "/decision/1")
+    ds.graph(LEARNER_GRAPH).add(
+        (decision, LP.alternative, URIRef(BASE + "approach/" + other))
+    )
+    assert Finding(SHAPES, str(decision), str(LP.alternative)) in learner_findings(ds)
 
 
 def test_every_record_that_points_at_pack_content_names_a_pack_version() -> None:
@@ -1897,8 +1960,10 @@ BAD_VALUES: list[tuple[str, str, Node]] = [
     ("prov:Person", "rdfs:label", text("  ")),
     ("lp:Learner", "lp:pseudonymousId", text("alex.example@school.example")),
     ("lp:Learner", "lp:pseudonymousId", text("Alex Example")),
-    ("lp:Learner", "lp:pseudonymousId", text("l-short")),
-    ("lp:Learner", "lp:pseudonymousId", text("l-7f3k9q2m\n")),
+    ("lp:Learner", "lp:pseudonymousId", text("l_short")),
+    ("lp:Learner", "lp:pseudonymousId", text("l-7f3k9q2m")),
+    ("lp:Learner", "lp:pseudonymousId", text("l_7f3k9q2m-notes")),
+    ("lp:Learner", "lp:pseudonymousId", text("l_7f3k9q2m\n")),
     ("lp:Learner", "lp:statedInterest", text("")),
     ("lp:Learner", "lp:statedInterest", text("x" * 61)),
     (
@@ -1950,25 +2015,25 @@ BAD_VALUES: list[tuple[str, str, Node]] = [
     (
         "lp:Attempt",
         "lp:about",
-        URIRef(PACK + "question/../../../learner/l-2b8d4w6x/attempt/1"),
+        URIRef(PACK + "question/../../../learner/l_2b8d4w6x/attempt/1"),
     ),
     ("lp:Attempt", "lp:about", URIRef(PACK + "concept/power-rule")),
     ("lp:Attempt", "lp:showedMisconception", URIRef(PACK + "misconception/%2E%2E/x")),
     (
         "lp:MasteryEstimate",
         "lp:forConcept",
-        URIRef(PACK + "concept/../../../learner/l-2b8d4w6x"),
+        URIRef(PACK + "concept/../../../learner/l_2b8d4w6x"),
     ),
     ("lp:MemoryState", "lp:forConcept", URIRef(BASE + "pack/Diagnosed_ADHD/concept/x")),
     ("lp:Decision", "lp:forConcept", URIRef(PACK + "question/power-rule-recall")),
     (
         "lp:Decision",
         "lp:chosenApproach",
-        URIRef(BASE + "approach/../learner/l-2b8d4w6x"),
+        URIRef(BASE + "approach/../learner/l_2b8d4w6x"),
     ),
     ("lp:Decision", "lp:alternative", URIRef(BASE + "approach/Jane_Smith")),
     ("lp:Attempt", "lp:about", URIRef(OTHER_LEARNER + "/attempt/1")),
-    ("lp:Attempt", "lp:packGraph", URIRef(BASE + "graph/learner/l-2b8d4w6x")),
+    ("lp:Attempt", "lp:packGraph", URIRef(BASE + "graph/learner/l_2b8d4w6x")),
     (
         "lp:Attempt",
         "lp:packGraph",
@@ -1994,9 +2059,39 @@ BAD_VALUES: list[tuple[str, str, Node]] = [
     ("lp:Decision", "lp:propensity", number("1.1")),
     ("lp:Decision", "lp:why", text("")),
     ("lp:ProfileCorrection", "lp:forConcept", URIRef("urn:something:else")),
+    ("lp:ProfileCorrection", "lp:packGraph", URIRef(BASE + "graph/learner/l_2b8d4w6x")),
     ("lp:ProfileCorrection", "lp:statement", text("")),
     ("lp:ProfileCorrection", "lp:statement", text("x" * 501)),
 ]
+
+
+DECIMAL_FIELDS = [
+    ("lp:Attempt", "lp:confidence"),
+    ("lp:Attempt", "lp:explanationScore"),
+    ("lp:MasteryEstimate", "lp:probability"),
+    ("lp:MemoryState", "lp:stability"),
+    ("lp:MemoryState", "lp:memoryDifficulty"),
+    ("lp:Decision", "lp:propensity"),
+    ("lp:Decision", "lp:reward"),
+]
+NOT_NUMBERS = ("NaN", "Infinity", "-Infinity", "sNaN")
+
+
+@pytest.mark.parametrize("field", DECIMAL_FIELDS, ids=lambda field: field[1])
+@pytest.mark.parametrize("written", NOT_NUMBERS)
+def test_what_is_not_a_number_is_never_accepted(
+    field: tuple[str, str], written: str
+) -> None:
+    """Refused by the shapes, or the validator fails; a failure is a refusal too."""
+    kind, path = field
+    ds = load_dataset()
+    graph, node = holder(ds, full(kind), full(path))
+    ds.graph(graph).set((node, full(path), Literal(written, datatype=XSD_NS.decimal)))
+    try:
+        broken = broken_rules(ds, graph, node, full(path))
+    except ArithmeticError:
+        return
+    assert str(SH.PatternConstraintComponent) in broken
 
 
 def bad_value_id(case: tuple[str, str, Node]) -> str:

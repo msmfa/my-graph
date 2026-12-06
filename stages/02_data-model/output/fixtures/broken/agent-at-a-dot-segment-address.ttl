@@ -12,11 +12,11 @@
 @prefix pack: <https://learning-platform.example/pack/> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-<https://learning-platform.example/pack/fixture-differentiation/agent/../../../learner/l-7f3k9q2m> a prov:Person ;
+<https://learning-platform.example/pack/fixture-differentiation/agent/../../../learner/l_7f3k9q2m> a prov:Person ;
     rdfs:label "Reviewer C" .
 
 <activity/review-c> a lp:ReviewActivity ;
-    prov:wasAssociatedWith <https://learning-platform.example/pack/fixture-differentiation/agent/../../../learner/l-7f3k9q2m> ;
+    prov:wasAssociatedWith <https://learning-platform.example/pack/fixture-differentiation/agent/../../../learner/l_7f3k9q2m> ;
     prov:wasInformedBy <activity/draft> ;
     lp:decision lp:Accepted ;
     prov:endedAtTime "2026-11-04T10:00:00Z"^^xsd:dateTime .

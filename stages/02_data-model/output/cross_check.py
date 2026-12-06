@@ -10,7 +10,8 @@ same named graphs and reports any difference. From the workspace root:
     mvn -q -f stages/02_data-model/output/cross-check/pom.xml compile exec:java \
         -Dexec.args="stages/02_data-model/output /tmp/rdflib-rows.tsv"
 
-It needs Java 17 and Maven, so it is not part of the test run. It compares
+Two broken fixtures are left out: RDF4J will not even load an address with a
+line break in it. It needs Java 17 and Maven, so it is not part of the test run. It compares
 query results only: the SHACL shapes are checked by pyshacl in our own code,
 whatever the graph store is.
 """
@@ -68,6 +69,8 @@ def main() -> None:
         ("learner", "blank-node-in-learner-graph"),
     ]
     for into, name in scenarios:
+        if name is not None and name.endswith("-ending-in-a-line-break"):
+            continue  # RDF4J refuses to load an address with a line break in it at all
         ds = load_dataset(name, into)
         for folder, graphs in QUERY_WORLDS.items():
             world = as_default_graph(ds, *graphs)

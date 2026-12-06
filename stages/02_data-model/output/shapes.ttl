@@ -76,6 +76,14 @@ lps:reviewedBy a sh:PropertyShape ;
 # Free text must say something: at least one character that is not a space
 # (sh:pattern "\\S" on every text field).
 
+# A number is written as plain digits (0.62, -3). "NaN" and "Infinity" are
+# refused: they are what a division by zero leaves behind, not a number.
+
+# A learner's pseudonymous id is "l_" and 8 to 32 letters and digits. Every
+# other name in the model (slugs, names of content, names of approaches) is
+# letters, digits and hyphens. The underscore means an id can never be used
+# as, or inside, any of those names.
+
 # Every time says which time zone it is in (a final "Z" or "+01:00"). Times
 # without one cannot be compared with times that have one.
 
@@ -330,7 +338,7 @@ lps:LearnerShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path lp:pseudonymousId ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:pattern "^l-[a-z0-9]{8,32}$" ;
+        sh:datatype xsd:string ; sh:pattern "^l_[a-z0-9]{8,32}$" ;
         sh:not lps:HasWhiteSpace ] ;
     sh:property [ sh:path lp:ageBand ;
         sh:minCount 1 ; sh:maxCount 1 ;
@@ -387,13 +395,13 @@ lps:AttemptShape a sh:NodeShape ;
         sh:datatype xsd:duration ; sh:pattern "^P" ] ;  # not negative
     sh:property [ sh:path lp:confidence ;
         sh:maxCount 1 ;
-        sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
+        sh:datatype xsd:decimal ; sh:pattern "^-?[0-9]+(\\.[0-9]+)?$" ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
     sh:property [ sh:path lp:hintsUsed ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
     sh:property [ sh:path lp:explanationScore ;
         sh:maxCount 1 ;
-        sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
+        sh:datatype xsd:decimal ; sh:pattern "^-?[0-9]+(\\.[0-9]+)?$" ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
     sh:property [ sh:path lp:errorType ;
         sh:maxCount 1 ;
         sh:in ( lp:ConceptualError lp:Slip lp:Unclassified ) ] ;
@@ -424,7 +432,7 @@ lps:MasteryEstimateShape a sh:NodeShape ;
     sh:property lps:forOneConcept ;
     sh:property [ sh:path lp:probability ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
+        sh:datatype xsd:decimal ; sh:pattern "^-?[0-9]+(\\.[0-9]+)?$" ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
     sh:property [ sh:path lp:canExplain ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:datatype xsd:boolean ] ;
@@ -456,10 +464,10 @@ lps:MemoryStateShape a sh:NodeShape ;
     sh:property lps:forOneConcept ;
     sh:property [ sh:path lp:stability ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:decimal ; sh:minExclusive 0 ] ;
+        sh:datatype xsd:decimal ; sh:pattern "^-?[0-9]+(\\.[0-9]+)?$" ; sh:minExclusive 0 ] ;
     sh:property [ sh:path lp:memoryDifficulty ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:decimal ; sh:minInclusive 1 ; sh:maxInclusive 10 ] ;
+        sh:datatype xsd:decimal ; sh:pattern "^-?[0-9]+(\\.[0-9]+)?$" ; sh:minInclusive 1 ; sh:maxInclusive 10 ] ;
     sh:property [ sh:path lp:lastReviewedAt ;
         sh:maxCount 1 ;
         sh:datatype xsd:dateTime ; sh:pattern "(Z|[+-][0-9][0-9]:[0-9][0-9])$" ; sh:lessThan lp:nextReviewAt ] ;
@@ -485,7 +493,7 @@ lps:DecisionShape a sh:NodeShape ;
     # How likely the engine was to pick the chosen approach.
     sh:property [ sh:path lp:propensity ;
         sh:maxCount 1 ;
-        sh:datatype xsd:decimal ; sh:minExclusive 0 ; sh:maxInclusive 1 ] ;
+        sh:datatype xsd:decimal ; sh:pattern "^-?[0-9]+(\\.[0-9]+)?$" ; sh:minExclusive 0 ; sh:maxInclusive 1 ] ;
     # Every decision stores its plain-English reason.
     sh:property [ sh:path lp:why ;
         sh:minCount 1 ; sh:maxCount 1 ;
@@ -493,7 +501,7 @@ lps:DecisionShape a sh:NodeShape ;
     # Filled in later, when the delayed results are known.
     sh:property [ sh:path lp:reward ;
         sh:maxCount 1 ;
-        sh:datatype xsd:decimal ] .
+        sh:datatype xsd:decimal ; sh:pattern "^-?[0-9]+(\\.[0-9]+)?$" ] .
 
 lps:ProfileCorrectionShape a sh:NodeShape ;
     sh:targetClass lp:ProfileCorrection ;

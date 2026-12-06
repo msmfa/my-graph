@@ -1,0 +1,9 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# an address has no white space in it, not even a line break at the end.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+
+<https://learning-platform.example/pack/fixture-differentiation/source/extra-notes\u000A> a lp:Source ;
+    lp:citation "Fixture source E (made up for tests)." ;
+    lp:licence "Ours" ;
+    lp:passage "Page 5." .

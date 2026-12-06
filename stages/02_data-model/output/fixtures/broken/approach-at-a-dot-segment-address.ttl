@@ -5,7 +5,7 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-<https://learning-platform.example/approach/../learner/l-7f3k9q2m> a lp:TeachingApproach ;
+<https://learning-platform.example/approach/../learner/l_7f3k9q2m> a lp:TeachingApproach ;
     skos:prefLabel "An approach at a learner's address in disguise" ;
     lp:startsFrom lp:ConcreteFirst ;
     lp:stepSize lp:MediumSteps ;

@@ -1,0 +1,12 @@
+# Check, over a learner graph together with one pack-version graph: there is
+# a pack to check against. One row per record that names a pack version
+# when no subject pack is in view at all (the pack graph is missing or
+# empty). Without this, the other checks here would pass in silence.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node lp:packGraph ?graph .
+  FILTER NOT EXISTS { ?pack a lp:SubjectPack }
+}
+ORDER BY ?node

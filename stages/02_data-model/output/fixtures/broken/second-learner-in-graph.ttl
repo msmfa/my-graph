@@ -1,7 +1,7 @@
 # BROKEN ON PURPOSE. Added to the good learner fixture, this breaks one rule:
 # one learner graph holds exactly one learner.
 
-@base <https://learning-platform.example/learner/l-7f3k9q2m/> .
+@base <https://learning-platform.example/learner/l_7f3k9q2m/> .
 @prefix lp:   <https://learning-platform.example/ontology#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix xapi: <https://w3id.org/xapi/ontology#> .
@@ -13,8 +13,8 @@
 @prefix concept:  <https://learning-platform.example/pack/fixture-differentiation/concept/> .
 @prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
 
-learner:l-2b8d4w6x a lp:Learner ;
-    lp:pseudonymousId "l-2b8d4w6x" ;
+learner:l_2b8d4w6x a lp:Learner ;
+    lp:pseudonymousId "l_2b8d4w6x" ;
     lp:ageBand lp:Age13to15 ;
     # ... and claims the first learner's accommodation as their own.
     lp:accommodation <accommodation/1> .

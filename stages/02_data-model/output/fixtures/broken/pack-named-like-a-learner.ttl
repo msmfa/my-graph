@@ -1,0 +1,9 @@
+# BROKEN ON PURPOSE. Added to the good catalog fixture, this breaks one rule:
+# a pack's slug is lower-case letters, digits and hyphens. A learner's id has
+# an underscore, so it can never be used as a slug.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+
+<https://learning-platform.example/pack/l_7f3k9q2m>
+    lp:publishedGraph <https://learning-platform.example/graph/pack/l_7f3k9q2m/1.0.0> ;
+    lp:liveGraph <https://learning-platform.example/graph/pack/l_7f3k9q2m/1.0.0> .

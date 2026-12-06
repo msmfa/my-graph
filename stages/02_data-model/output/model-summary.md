@@ -8,10 +8,10 @@ Stage 02 turns the spec's data model into files a graph database can load and th
 |---|---|
 | `ontology.ttl` | the terms: 20 kinds of thing, 14 fixed lists of values, 70 fields and relations, each with a label and a one-line definition |
 | `shapes.ttl` | what each kind of thing must and may hold (SHACL). Every shape refuses any field it does not list |
-| `queries/` | 22 checks that look across nodes, in seven folders by what they read, and the learner map |
+| `queries/` | 23 checks that look across nodes, in seven folders by what they read, and the learner map |
 | `named-graphs.md` | which graphs exist, how things are addressed, who may write, which checks read which graphs |
-| `fixtures/` | a made-up 8-concept differentiation pack, two approaches, a catalog and one made-up learner that pass everything; 87 broken files that each break one rule |
-| `test_model.py` | 618 tests |
+| `fixtures/` | a made-up 8-concept differentiation pack, two approaches, a catalog and one made-up learner that pass everything; 91 broken files that each break one rule |
+| `test_model.py` | 663 tests |
 | `cross_check.py`, `cross-check/` | reruns every query on RDF4J, the engine inside GraphDB, and compares |
 
 ## Kinds of thing
@@ -48,7 +48,7 @@ Every topic, concept, misconception, question and material cites at least one So
 | Decision | `prov:Activity` | the chosen approach, the alternatives, how likely the chooser was to pick it, the plain-English why, the reward once known |
 | ProfileCorrection | own | what the learner told us, its kind, the concept it is about |
 
-Each of these records also names the pack version it was written against, which must be one the catalog lists as published.
+Every attempt, decision, estimate and memory state, and every correction about a concept, also names the pack version it was written against, which must be one the catalog lists as published.
 
 ## Named graphs
 
@@ -83,5 +83,5 @@ Decided here so the build could go on. Each can be changed; later changes cost m
 17. **Validation runs in our code**, not inside GraphDB, with reasoning switched off in the store.
 18. **Maths is plain text for now** (`6x + 4`). Stage 03 adds the form SymPy checks.
 19. **xAPI:** its result and time terms are used as they are (`xapi:success`, `xapi:response`, `xapi:duration`, `xapi:timeStamp`), placed straight on the attempt. It has no relations from a statement to its actor, verb or object, so those are `lp:by`, `lp:about` and a fixed "answered" verb.
-20. **Addresses have a fixed form:** a kind and a plain name or number, checked, so an address cannot carry a name or reach into another graph. Every time carries its time zone.
-21. **Pseudonymous ids** look like `l-7f3k9q2m`. The pattern refuses an email address or a full name but cannot stop `l-janesmith`, so the engine must make ids at random.
+20. **Addresses have a fixed form:** a kind and a plain name or number, checked, so an address cannot carry a name or reach into another graph. Every time carries its time zone, and a number is plain digits.
+21. **Pseudonymous ids** look like `l_7f3k9q2m`. The underscore keeps an id from ever being used as a name elsewhere. The pattern refuses an email address or a full name but cannot stop `l_janesmith`, so the engine must make ids at random.

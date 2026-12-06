@@ -1,0 +1,18 @@
+# BROKEN ON PURPOSE. Added to the good learner fixture, this breaks one rule:
+# an address has no white space in it, not even a line break at the end.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix xapi: <https://w3id.org/xapi/ontology#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix learner: <https://learning-platform.example/learner/> .
+@prefix question: <https://learning-platform.example/pack/fixture-differentiation/question/> .
+
+<https://learning-platform.example/learner/l_7f3k9q2m/attempt/77\u000A> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
+    lp:by learner:l_7f3k9q2m ;
+    lp:about question:power-rule-recall ;
+    xapi:timeStamp "2026-11-12T16:20:00Z"^^xsd:dateTime ;
+    xapi:response "5x^4" ;
+    xapi:success true ;
+    xapi:duration "PT55S"^^xsd:duration ;
+    lp:hintsUsed 0 .

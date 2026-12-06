@@ -12,7 +12,7 @@
 @prefix learner: <https://learning-platform.example/learner/> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-learner:l-7f3k9q2m a prov:Person ;
+learner:l_7f3k9q2m a prov:Person ;
     rdfs:label "Alex" ;
     foaf:name "Alex Example" ;
     lp:ageBand lp:Age16to17 ;
