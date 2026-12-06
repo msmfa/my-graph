@@ -17,13 +17,14 @@ import time as monotonic_clock
 from collections import defaultdict
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from rdflib import Graph, URIRef
 from rdflib.namespace import RDF
 
 from engine import bandit, fsrs, model, schemas
-from engine.bandit import Arm, AttemptSummary, Outcome
+from engine.bandit import Arm, Outcome
 from engine.bkt import target_difficulty
 from engine.config import EngineSettings
 from engine.diagnostic import Candidate, next_question
@@ -67,6 +68,14 @@ PREFERENCE_SENTENCES: dict[str, str] = {
 }
 
 
+@dataclass
+class _Turn:
+    """The lock for one learner, and how many requests hold it or wait for it."""
+
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    users: int = 0
+
+
 class Engine:
     def __init__(
         self,
@@ -84,7 +93,9 @@ class Engine:
         self._rng = rng
         self._v = Vocabulary(settings.base)
         self._packs: dict[str, tuple[Graph, Pack]] = {}
-        self._locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+        self._locks: dict[str, _Turn] = {}
+        self._locks_guard = threading.Lock()
+        self._similar_lock = threading.RLock()
         self._similar: dict[str, tuple[float, dict[str, dict[str, list[Outcome]]]]] = {}
 
     # ------------------------------------------------------------ reading
@@ -141,9 +152,29 @@ class Engine:
 
     @contextmanager
     def _changing(self, learner_id: str) -> Generator[None]:
-        """One change at a time to any one learner (within this process)."""
-        with self._locks[learner_id]:
-            yield
+        """One change at a time to any one learner (within this process).
+
+        A lock is kept only while a request holds it or waits for it, so the
+        table of locks never outgrows the requests in hand.
+        """
+        if not model.LEARNER_ID.fullmatch(learner_id):
+            raise NotFound("there is no such learner")
+        with self._locks_guard:
+            turn = self._locks.setdefault(learner_id, _Turn())
+            turn.users += 1
+        try:
+            with turn.lock:
+                yield
+        finally:
+            with self._locks_guard:
+                turn.users -= 1
+                if turn.users == 0 and self._locks.get(learner_id) is turn:
+                    del self._locks[learner_id]
+
+    def locks_held(self) -> int:
+        """How many learners have a change in hand right now."""
+        with self._locks_guard:
+            return len(self._locks)
 
     def _save(
         self, learner_id: str, graph: Graph, retrace: Iterable[Pack] = ()
@@ -326,7 +357,6 @@ class Engine:
             self._load(learner_id)
             self._store.drop(self._v.learner_graph(learner_id))
             self._forget(learner_id)
-        self._locks.pop(learner_id, None)
         return schemas.LearnerDeleted(learner_id=learner_id)
 
     # ------------------------------------------------------ where a learner is
@@ -528,16 +558,58 @@ class Engine:
             return sorted(approaches), []
         return allowed, sorted(notes)
 
+    def _concepts_of(
+        self, question: str, packs: dict[str, Pack | None]
+    ) -> tuple[str, ...]:
+        """The concepts a question assesses in its pack's live version; none if it has gone."""
+        slug = self._v.slug_of(question, "question")
+        if slug is None:
+            return ()
+        if slug not in packs:
+            try:
+                packs[slug] = self._pack(slug)
+            except NotFound:
+                packs[slug] = None
+        pack = packs[slug]
+        info = pack.questions.get(question) if pack is not None else None
+        return info.concepts if info is not None else ()
+
+    def _stand_ins(self, records: LearnerRecords) -> dict[str, float | None]:
+        """Each decision's short-term stand-in, until its real result arrives.
+
+        The two the spec names: the grades given to explanations made under
+        the decision, and whether the concept was recalled unaided the first
+        time it came up a day or more after the decision, with no fresh
+        teaching of it in between.
+        """
+        explanations: defaultdict[str, list[float]] = defaultdict(list)
+        for attempt in records.attempts:
+            if attempt.decision is not None and attempt.explanation_score is not None:
+                explanations[attempt.decision].append(attempt.explanation_score)
+
+        taught: defaultdict[str, list[DecisionRecord]] = defaultdict(list)
+        for decision in sorted(records.decisions, key=lambda d: (d.at, d.number)):
+            taught[decision.concept].append(decision)
+        gap = timedelta(days=self._settings.retain_gap_days)
+        recalled: dict[str, bool] = {}
+        packs: dict[str, Pack | None] = {}
+        for attempt in sorted(records.attempts, key=lambda a: (a.at, a.number)):
+            for concept in self._concepts_of(attempt.question, packs):
+                earlier = [d for d in taught[concept] if d.at <= attempt.at]
+                if earlier and earlier[-1].at + gap <= attempt.at:
+                    recalled.setdefault(
+                        earlier[-1].iri, attempt.success and attempt.hints == 0
+                    )
+        return {
+            decision.iri: bandit.stand_in_value(
+                explanations[decision.iri], recalled.get(decision.iri)
+            )
+            for decision in records.decisions
+        }
+
     def _outcomes(self, records: LearnerRecords) -> dict[str, list[Outcome]]:
         """What each of the learner's decisions counts for, by context."""
-        answers: defaultdict[str, list[AttemptSummary]] = defaultdict(list)
-        for attempt in records.attempts:
-            if attempt.decision is not None:
-                answers[attempt.decision].append(
-                    AttemptSummary(
-                        attempt.success, attempt.hints, attempt.explanation_score
-                    )
-                )
+        stand_ins = self._stand_ins(records)
         seen: set[str] = set()
         found: dict[str, list[Outcome]] = {"first": [], "retry": []}
         for decision in sorted(records.decisions, key=lambda d: d.number):
@@ -546,7 +618,7 @@ class Engine:
             outcome = bandit.outcome_of(
                 decision.approach,
                 decision.reward,
-                answers[decision.iri],
+                stand_ins[decision.iri],
                 self._settings.weights,
             )
             if outcome is not None:
@@ -556,39 +628,50 @@ class Engine:
     def _similar_outcomes(self, records: LearnerRecords, context: str) -> list[Outcome]:
         """Results of other learners in the same age band, in the same context.
 
-        Used only when enough other learners have results, so that no one
-        learner's results can be read off another learner's starting point.
+        Used only when at least a set number of other learners have results.
+        What is held about them is read and changed under one lock, so a
+        learner deleted while everyone is being read is still forgotten.
         """
-        now = monotonic_clock.monotonic()
-        cached = self._similar.get(records.age_band)
-        if cached is None or cached[0] <= now:
-            learners: dict[str, dict[str, list[Outcome]]] = {}
-            for name in self._store.graphs(self._v.learner_graphs):
-                other_id = name.removeprefix(self._v.learner_graphs)
-                other = model.read_learner(self._v, other_id, self._store.read(name))
-                if other is not None and other.age_band == records.age_band:
-                    learners[other_id] = self._outcomes(other)
-            cached = (now + self._settings.similar_learners_cache_seconds, learners)
-            self._similar[records.age_band] = cached
-        others = [
-            by_context[context]
-            for other_id, by_context in cached[1].items()
-            if other_id != records.learner_id and by_context[context]
-        ]
+        with self._similar_lock:
+            now = monotonic_clock.monotonic()
+            cached = self._similar.get(records.age_band)
+            if cached is None or cached[0] <= now:
+                learners: dict[str, dict[str, list[Outcome]]] = {}
+                for name in self._store.graphs(self._v.learner_graphs):
+                    other_id = name.removeprefix(self._v.learner_graphs)
+                    other = model.read_learner(
+                        self._v, other_id, self._store.read(name)
+                    )
+                    if other is not None and other.age_band == records.age_band:
+                        learners[other_id] = self._outcomes(other)
+                cached = (now + self._settings.similar_learners_cache_seconds, learners)
+                self._similar[records.age_band] = cached
+            others = [
+                list(by_context[context])
+                for other_id, by_context in cached[1].items()
+                if other_id != records.learner_id and by_context[context]
+            ]
         if len(others) < self._settings.least_similar_learners:
             return []
         return [outcome for outcomes in others for outcome in outcomes]
 
+    def forget_similar_learners(self) -> None:
+        """Drop what is held about similar learners; it is read afresh when next needed."""
+        with self._similar_lock:
+            self._similar.clear()
+
     def _forget(self, learner_id: str) -> None:
-        for _, learners in self._similar.values():
-            learners.pop(learner_id, None)
+        with self._similar_lock:
+            for _, learners in self._similar.values():
+                learners.pop(learner_id, None)
 
     def _remember(self, records: LearnerRecords) -> None:
         """Keep what is held about similar learners in step with a change just saved."""
-        self._forget(records.learner_id)
-        cached = self._similar.get(records.age_band)
-        if cached is not None:
-            cached[1][records.learner_id] = self._outcomes(records)
+        with self._similar_lock:
+            self._forget(records.learner_id)
+            cached = self._similar.get(records.age_band)
+            if cached is not None:
+                cached[1][records.learner_id] = self._outcomes(records)
 
     def approach_beliefs(
         self, learner_id: str, context: str = "first"
@@ -599,7 +682,9 @@ class Engine:
 
     def _arms(
         self, records: LearnerRecords, approaches: dict[str, ApproachInfo], context: str
-    ) -> tuple[dict[str, Arm], list[str], bool]:
+    ) -> tuple[dict[str, Arm], list[str], list[Outcome], list[Outcome]]:
+        """Beliefs about each allowed approach, why any were left out, the results of
+        similar learners that informed them, and the learner's own in this context."""
         allowed, notes = self._allowed(records, approaches)
         similar = [
             o for o in self._similar_outcomes(records, context) if o.approach in allowed
@@ -611,11 +696,8 @@ class Engine:
             default=default if default in allowed else allowed[0],
             strength=self._settings.prior_strength,
         )
-        return (
-            bandit.posterior(prior, self._outcomes(records)[context]),
-            notes,
-            bool(similar),
-        )
+        own = [o for o in self._outcomes(records)[context] if o.approach in allowed]
+        return bandit.posterior(prior, own), notes, similar, own
 
     def next_step(
         self, session_id: str, body: schemas.NextStepRequest
@@ -675,7 +757,7 @@ class Engine:
                 if any(d.concept == concept for d in records.decisions)
                 else "first"
             )
-            arms, notes, informed = self._arms(records, approaches, context)
+            arms, notes, similar, own = self._arms(records, approaches, context)
             choice = bandit.choose(arms, self._rng)
             why = self._why(
                 pack,
@@ -686,7 +768,9 @@ class Engine:
                 arms,
                 choice,
                 notes,
-                informed,
+                similar,
+                own,
+                context,
             )
             now = self._clock()
             node = model.add_decision(
@@ -748,9 +832,11 @@ class Engine:
         arms: dict[str, Arm],
         choice: bandit.Choice,
         notes: list[str],
-        informed: bool,
+        similar: list[Outcome],
+        own: list[Outcome],
+        context: str,
     ) -> str:
-        """The plain-English reason stored with the decision."""
+        """The plain-English reason stored with the decision. Every part of it must be true."""
         label = pack.labels[concept]
         if reason == "carry_on":
             first = f"Carrying on with {label}, because you have started it and it is not secure yet."
@@ -772,27 +858,74 @@ class Engine:
             "explain": "You can do it; the next step is to explain why it works.",
         }[activity]
 
-        name = approaches[choice.approach].label
-        if len(arms) == 1:
-            because = "it is the one approach that fits your preferences"
-        elif choice.exploring:
-            because = "we are finding out whether it suits you better than what has worked so far"
-        elif arms[choice.approach].evidence >= 1 and not informed:
-            because = "it has worked best for you so far"
-        elif (
-            informed
-            and arms[choice.approach].evidence < self._settings.prior_strength + 1
-        ):
-            because = "it has worked well for learners like you"
-        elif arms[choice.approach].evidence >= 1:
-            because = "it has worked best for you so far"
-        else:
-            because = (
-                "we do not yet know what suits you and this is our usual starting point"
-            )
-        third = f'The approach is "{name}", because {because}.'
+        third = f'The approach is "{approaches[choice.approach].label}", because '
+        third += self._because(arms, choice, similar, own, context) + "."
         fourth = "".join(f" {note}, as you asked." for note in notes)
         return f"{first} {second} {third}{fourth}"
+
+    @staticmethod
+    def _went(outcomes: list[Outcome]) -> dict[str, float]:
+        """How each approach has gone, from 0 to 1, over the results given."""
+        good: defaultdict[str, float] = defaultdict(float)
+        total: defaultdict[str, float] = defaultdict(float)
+        for outcome in outcomes:
+            good[outcome.approach] += outcome.weight * outcome.value
+            total[outcome.approach] += outcome.weight
+        return {name: good[name] / total[name] for name in total if total[name] > 0}
+
+    def _because(
+        self,
+        arms: dict[str, Arm],
+        choice: bandit.Choice,
+        similar: list[Outcome],
+        own: list[Outcome],
+        context: str,
+    ) -> str:
+        """Why this approach, said only from what has really happened.
+
+        ``own`` holds the learner's results in this context only: a first
+        lesson and a later go at a topic are judged apart, and the words say
+        so. ``similar`` holds the results of learners like them, and an
+        approach is said to have worked for those learners only if it was
+        tried with them and went at least as well as any other.
+        """
+        went = self._went(own)
+        if len(arms) == 1:
+            return "it is the one approach that fits your preferences"
+        if choice.approach in went:
+            mine = went[choice.approach]
+            if len(went) > 1 and mine >= max(went.values()):
+                return "of the approaches tried with you, it has worked best for you so far"
+            if len(went) > 1:
+                return (
+                    "we are checking it once more against the approach that has gone "
+                    "better for you"
+                )
+            if mine >= 0.5:
+                return "it has gone well for you so far"
+            return (
+                "it has not gone well so far, and one more try will show whether "
+                "that was chance"
+            )
+        if went:
+            return (
+                "we are finding out whether it suits you better than what has been "
+                "tried so far"
+            )
+        theirs = self._went(similar)
+        if (
+            choice.approach in theirs
+            and theirs[choice.approach] >= 0.5
+            and theirs[choice.approach] >= max(theirs.values())
+        ):
+            return "it has worked well for learners like you"
+        usual = self._v.base + "approach/" + self._settings.default_approach
+        unknown = "we do not yet know what suits you"
+        if context == "retry":
+            unknown += " when you come back to a topic"
+        if choice.approach == usual:
+            return f"{unknown}, and this is our usual starting point"
+        return f"{unknown}, and trying this one will help us find out"
 
     # --------------------------------------------------------------- events
 
@@ -844,9 +977,7 @@ class Engine:
                     raise Invalid("that decision is not one of this learner's")
                 decision = mine[body.decision_id]
 
-            at = body.at or self._clock()
-            if at.tzinfo is None:
-                raise Invalid("a time must carry its time zone")
+            at = self._answered_at(body.at)
 
             error_type, misconception = body.error_type, body.misconception
             if body.success:
@@ -888,6 +1019,23 @@ class Engine:
             return self._saved_estimates(
                 learner_id, graph, records, pack, node, body.question
             )
+
+    def _answered_at(self, given: datetime | None) -> datetime:
+        """When an answer was given: now, or the client's time if it is believable."""
+        now = self._clock()
+        if given is None:
+            return now
+        if given.tzinfo is None:
+            raise Invalid("a time must carry its time zone")
+        try:
+            at = model.as_utc(given)
+        except (OverflowError, ValueError) as out_of_range:
+            raise Invalid("that time is out of range") from out_of_range
+        if at > now + timedelta(seconds=self._settings.clock_allowance_seconds):
+            raise Invalid("an answer cannot be timed in the future")
+        if at < now - timedelta(days=self._settings.oldest_answer_days):
+            raise Invalid("that answer is timed too long ago to be recorded")
+        return at
 
     def _saved_estimates(
         self,

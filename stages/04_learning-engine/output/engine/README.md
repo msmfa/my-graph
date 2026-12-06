@@ -20,7 +20,9 @@ It is a Python service (FastAPI). The app's own server is its only caller.
 | `POST /rewards` | The delayed result of an earlier decision |
 | `GET /decisions/{id}` | One stored decision: what was chosen, over what, and why |
 
-Every body carries a `kind` field. Errors are `{"kind": "error", "code": "not_found" | "invalid" | "store_unavailable", "message": ...}` with status 404, 422 or 503. The full description is `../openapi.json`.
+Every body carries a `kind` field. Every error, whatever its cause, is `{"kind": "error", "code": "not_found" | "invalid" | "store_unavailable" | "internal", "message": ...}`: 404 for something that is not there (an address the API does not have included), 422 for a request that does not fit (405 for a method an address does not take), 503 when the graph store cannot be reached, and 500 for a fault inside the engine, which says nothing of what went wrong. The full description is `../openapi.json`.
+
+What a client sends is bounded: an answer's text to 4,000 characters, something in the learner's own words to 400, an address or id to 500, interests to 20 and accommodations to 12, an answer's duration to a day. An answer's time needs a time zone and must lie between 366 days ago and 5 minutes ahead of the engine's clock.
 
 ## How it is put together
 
@@ -29,7 +31,7 @@ Every body carries a `kind` field. Errors are `{"kind": "error", "code": "not_fo
 | `bkt.py` | Graph-aware Bayesian knowledge tracing: an answer moves belief in its concept and, less, in the concepts around it |
 | `fsrs.py` | The FSRS-6 memory model (formulas and starting parameters from py-fsrs 6.3.4, MIT licence) and a per-learner speed fitted to that learner's own reviews |
 | `diagnostic.py` | Picks the placement question that is expected to tell us the most |
-| `bandit.py` | Chooses a teaching approach by Thompson sampling; the reward and its short-term stand-in |
+| `bandit.py` | Chooses a teaching approach by Thompson sampling; the reward, and its short-term stand-in (the grade of the learner's explanations and unaided recall a day or more later, never whether an answer in the lesson was right) |
 | `tracing.py` | Works a learner's estimates and memory out again from their whole history |
 | `model.py` | Reading and writing the data model's records as RDF |
 | `validation.py` | Checks a learner's graph against stage 02's shapes and queries before every write |
@@ -80,4 +82,6 @@ The settings are environment variables, listed in `../.env.example`.
 - **It trusts its caller.** There is no login on the API. It must sit behind the app's server and never be reachable from the internet.
 - **One process.** Changes to one learner are kept in order by a lock inside the process, so it runs with one worker. Two engines writing the same learner at once could lose a record.
 - **It has not met a real GraphDB.** See `../review.md`.
+- **It keeps no access log in its container**, because a request's address holds the learner's id. Started by hand with uvicorn, pass `--no-access-log` too.
+- **A preference of kind "other" is stored and shown, and changes nothing.** See `../review.md`.
 - **Writes slow down as a learner's history grows**, because the whole graph is checked and rewritten on every event. See `../review.md`, "write load".

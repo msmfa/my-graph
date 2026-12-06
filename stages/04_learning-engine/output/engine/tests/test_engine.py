@@ -7,6 +7,9 @@ arrive at the same moment.
 
 from __future__ import annotations
 
+import random
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -16,10 +19,13 @@ from rdflib import Graph, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 
 from engine import schemas
+from engine.app import create_app
 from engine.bandit import Arm
+from engine.config import EngineSettings
 from engine.service import Engine
-from engine.store import GraphStore
+from engine.store import GraphStore, InMemoryStore
 from engine.tests.conftest import (
+    APPROACHES_GRAPH,
     BASE,
     CATALOG_GRAPH,
     PACK,
@@ -27,6 +33,8 @@ from engine.tests.conftest import (
     PACK_SLUG,
     SOCRATIC,
     WORKED,
+    Clock,
+    seed,
 )
 from engine.tests.test_api import (
     assert_valid,
@@ -166,7 +174,20 @@ def test_the_learners_own_results_do_not_count_as_a_similar_learners(
 # ------------------------------------------------ stand-ins and real results
 
 
-def test_the_real_result_replaces_the_stand_in(
+def test_a_right_answer_in_the_lesson_counts_for_nothing_yet(
+    client: TestClient, engine: Engine
+) -> None:
+    """The engine is not rewarded for a correct answer now (learning-approach.md)."""
+    learner_id = new_learner(client, **ADULT)
+    step = next_step(client, learner_id)
+    client.post(
+        "/events",
+        json=attempt(learner_id, "gradient-recall", decision_id=step["decision_id"]),
+    )
+    assert same(engine.approach_beliefs(learner_id), UNINFORMED)
+
+
+def test_a_graded_explanation_stands_in_until_the_real_result(
     client: TestClient, engine: Engine
 ) -> None:
     learner_id = new_learner(client, **ADULT)
@@ -174,12 +195,17 @@ def test_the_real_result_replaces_the_stand_in(
     chosen = step["approach"]
     client.post(
         "/events",
-        json=attempt(learner_id, "gradient-recall", decision_id=step["decision_id"]),
+        json=attempt(
+            learner_id,
+            "gradient-explain",
+            decision_id=step["decision_id"],
+            explanation_score=0.8,
+        ),
     )
-    # A right, unaided answer is a stand-in of 1, counted at three tenths.
-    before = engine.approach_beliefs(learner_id, "first")[chosen]
-    assert before.alpha == pytest.approx(UNINFORMED[chosen].alpha + 0.3)
-    assert before.beta == pytest.approx(UNINFORMED[chosen].beta)
+    # A stand-in of 0.8, counted at three tenths of a real result.
+    before = engine.approach_beliefs(learner_id)[chosen]
+    assert before.alpha == pytest.approx(UNINFORMED[chosen].alpha + 0.3 * 0.8)
+    assert before.beta == pytest.approx(UNINFORMED[chosen].beta + 0.3 * 0.2)
 
     client.post(
         "/rewards",
@@ -192,22 +218,216 @@ def test_the_real_result_replaces_the_stand_in(
         },
     )
     # The real result was the worst there is: it counts in full, the stand-in not at all.
-    after = engine.approach_beliefs(learner_id, "first")[chosen]
+    after = engine.approach_beliefs(learner_id)[chosen]
     assert after.alpha == pytest.approx(UNINFORMED[chosen].alpha)
     assert after.beta == pytest.approx(UNINFORMED[chosen].beta + 1.0)
+
+
+def test_recall_a_day_or_more_later_stands_in_too(
+    client: TestClient, engine: Engine, clock: Clock
+) -> None:
+    learner_id = new_learner(client, **ADULT)
+    step = next_step(client, learner_id)
+    chosen = step["approach"]
+
+    clock.forward(hours=23)
+    client.post("/events", json=attempt(learner_id, "gradient-recall"))
+    assert same(engine.approach_beliefs(learner_id), UNINFORMED)  # too soon to count
+
+    clock.forward(hours=2)
+    client.post("/events", json=attempt(learner_id, "gradient-recall", success=False))
+    belief = engine.approach_beliefs(learner_id)[chosen]
+    assert belief.alpha == pytest.approx(UNINFORMED[chosen].alpha)
+    assert belief.beta == pytest.approx(UNINFORMED[chosen].beta + 0.3)
+
+    # Only the first such answer counts; a later one does not change the stand-in.
+    clock.forward(days=3)
+    client.post("/events", json=attempt(learner_id, "gradient-recall"))
+    assert engine.approach_beliefs(learner_id)[chosen].beta == pytest.approx(
+        UNINFORMED[chosen].beta + 0.3
+    )
+
+
+def test_recall_with_a_hint_is_not_recall(
+    client: TestClient, engine: Engine, clock: Clock
+) -> None:
+    learner_id = new_learner(client, **ADULT)
+    chosen = next_step(client, learner_id)["approach"]
+    clock.forward(days=2)
+    client.post("/events", json=attempt(learner_id, "gradient-recall", hints_used=1))
+    belief = engine.approach_beliefs(learner_id)[chosen]
+    assert belief.beta == pytest.approx(UNINFORMED[chosen].beta + 0.3)
+
+
+def reward(client: TestClient, decision_id: str, good: float) -> None:
+    response = client.post(
+        "/rewards",
+        json={
+            "kind": "delayed_outcome",
+            "decision_id": decision_id,
+            "delayed_recall": good,
+            "transfer_success": good,
+            "hint_use": 1.0 - good,
+        },
+    )
+    assert response.status_code == 200, response.text
 
 
 def test_first_teaching_and_teaching_again_are_judged_apart(
     client: TestClient, engine: Engine
 ) -> None:
     learner_id = new_learner(client, **ADULT)
-    first = next_step(client, learner_id)
-    client.post(
-        "/events",
-        json=attempt(learner_id, "gradient-recall", decision_id=first["decision_id"]),
+    client.patch(
+        f"/learners/{learner_id}/profile",
+        json={"kind": "preference", "preference": "prefers_guiding_questions"},
     )
-    assert same(engine.approach_beliefs(learner_id, "retry"), UNINFORMED)
-    assert not same(engine.approach_beliefs(learner_id, "first"), UNINFORMED)
+    start = {SOCRATIC: Arm(2.0, 1.0)}
+    first = next_step(client, learner_id)
+    reward(client, first["decision_id"], 1.0)
+    assert same(engine.approach_beliefs(learner_id, "first"), {SOCRATIC: Arm(3.0, 1.0)})
+    assert same(engine.approach_beliefs(learner_id, "retry"), start)
+
+    again = next_step(client, learner_id)
+    assert again["concept"] == first["concept"]
+    reward(client, again["decision_id"], 0.0)
+    assert same(engine.approach_beliefs(learner_id, "first"), {SOCRATIC: Arm(3.0, 1.0)})
+    assert same(engine.approach_beliefs(learner_id, "retry"), {SOCRATIC: Arm(2.0, 2.0)})
+
+
+# ----------------------------------------------- what fits this learner
+
+
+def test_a_learner_who_needs_shorter_sessions_is_not_given_long_ones(
+    client: TestClient, engine: Engine, store: GraphStore
+) -> None:
+    approaches = store.read(APPROACHES_GRAPH)
+    long_one = URIRef(f"{BASE}approach/long-project")
+    for predicate, value in approaches.predicate_objects(URIRef(WORKED)):
+        approaches.add((long_one, predicate, value))
+    approaches.set((long_one, LP.sessionLength, LP.LongSession))
+    store.write(APPROACHES_GRAPH, approaches)
+
+    unhurried = new_learner(client, **ADULT)
+    assert str(long_one) in engine.approach_beliefs(unhurried)
+
+    shorter = new_learner(
+        client,
+        **ADULT,
+        accommodations=[{"type": "ShorterSessions", "set_by": "SetByLearner"}],
+    )
+    assert set(engine.approach_beliefs(shorter)) == {WORKED, SOCRATIC}
+    step = next_step(client, shorter)
+    assert str(long_one) not in [step["approach"], *step["alternatives"]]
+    assert "long sessions are left out" in step["why"]
+
+
+# ------------------------------------------------------ check before write
+
+
+def test_nothing_is_written_when_the_check_refuses(
+    client: TestClient, store: GraphStore, validator: Validator
+) -> None:
+    """Rule 6: a graph that fails stage 02's checks never reaches the store."""
+    learner_id = new_learner(client)
+    name = f"{BASE}graph/learner/{learner_id}"
+    spoiled = store.read(name)
+    me = URIRef(f"{BASE}learner/{learner_id}")
+    spoiled.add(
+        (me, LP.ageBand, LP.Age13to15)
+    )  # a second age band: the shapes allow one
+    store.write(name, spoiled)
+    assert validator.learner_findings(learner_id, store) != []
+    before = set(store.read(name))
+
+    for response in (
+        client.post("/events", json=attempt(learner_id, "gradient-recall")),
+        client.post(
+            "/sessions/s/next-step",
+            json={
+                "kind": "next_step_request",
+                "learner_id": learner_id,
+                "pack": PACK_SLUG,
+            },
+        ),
+        client.patch(
+            f"/learners/{learner_id}/profile",
+            json={"kind": "preference", "preference": "no_interest_analogies"},
+        ),
+    ):
+        assert response.status_code == 422, response.text
+        assert response.json()["code"] == "invalid"
+        assert "data model" in response.json()["message"]
+        assert set(store.read(name)) == before
+
+
+# ------------------------------------------------------------- housekeeping
+
+
+def test_refused_requests_leave_no_locks_behind(
+    client: TestClient, engine: Engine
+) -> None:
+    """A lock is kept only while a request is using it."""
+    learner_id = new_learner(client)
+    client.post("/events", json=attempt(learner_id, "gradient-recall"))
+    assert engine.locks_held() == 0
+    words = {"kind": "preference", "preference": "other", "statement": "x"}
+    for n in range(50):
+        ghost = f"l_ghost{n:06d}"
+        assert client.delete(f"/learners/{ghost}").status_code == 404
+        gone = client.post("/events", json=attempt(ghost, "gradient-recall"))
+        assert gone.status_code == 404
+        client.patch(f"/learners/{ghost}/profile", json=words)
+        client.patch(f"/learners/not an id {n}/profile", json=words)
+    assert engine.locks_held() == 0
+    client.delete(f"/learners/{learner_id}")
+    assert engine.locks_held() == 0
+
+
+class DeletingStore(InMemoryStore):
+    """Deletes one learner through the engine while the engine is reading everyone."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.victim: str | None = None
+        self.delete: threading.Thread | None = None
+
+    def read(self, graph: str) -> Graph:
+        found = super().read(graph)
+        victim = self.victim
+        if victim is not None and graph.endswith(victim) and self.delete is not None:
+            self.victim = None
+            self.delete.start()
+            # Wait until the delete has dropped the graph; it then needs the cache.
+            for _ in range(2000):
+                if len(super().read(graph)) == 0:
+                    break
+                time.sleep(0.001)
+        return found
+
+
+def test_a_learner_deleted_while_everyone_is_being_read_does_not_linger(
+    validator: Validator, clock: Clock
+) -> None:
+    store = DeletingStore()
+    seed(store)
+    engine = Engine(
+        store=store,
+        validator=validator,
+        settings=EngineSettings(),
+        clock=clock,
+        rng=random.Random(5),
+    )
+    with TestClient(create_app(engine)) as client:
+        others = [taught_socratically(client, went_well=True) for _ in range(5)]
+        observer = new_learner(client, **ADULT)
+        engine.forget_similar_learners()  # as if the minute had passed
+        store.delete = threading.Thread(target=engine.delete_learner, args=(others[0],))
+        store.victim = others[0]
+        engine.approach_beliefs(observer)
+        store.delete.join(timeout=10)
+        assert not store.delete.is_alive()
+        # Four are left, too few to use: nothing of the deleted learner is held.
+        assert same(engine.approach_beliefs(observer), UNINFORMED)
 
 
 # --------------------------------------------------- a pack republished

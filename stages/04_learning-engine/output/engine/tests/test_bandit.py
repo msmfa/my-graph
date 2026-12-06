@@ -9,7 +9,6 @@ import pytest
 
 from engine.bandit import (
     Arm,
-    AttemptSummary,
     Outcome,
     RewardWeights,
     choose,
@@ -17,8 +16,8 @@ from engine.bandit import (
     outcome_of,
     posterior,
     prior_from_similar,
-    proxy_value,
     reward,
+    stand_in_value,
 )
 
 APPROACHES = ["worked-example-first", "socratic-contrast", "faded-steps"]
@@ -91,31 +90,33 @@ def test_own_evidence_outgrows_the_prior() -> None:
     assert arms["faded-steps"].mean > arms[DEFAULT].mean
 
 
-def test_short_term_results_stand_in_until_the_real_result_arrives() -> None:
-    attempts = [AttemptSummary(success=True, hints=0, explanation_score=0.8)]
-    stand_in = outcome_of("socratic-contrast", None, attempts, WEIGHTS)
+def test_a_stand_in_counts_for_less_and_the_real_result_replaces_it() -> None:
+    stand_in = outcome_of("socratic-contrast", None, 0.8, WEIGHTS)
     assert stand_in is not None
     assert stand_in.weight == pytest.approx(0.3)
-    assert stand_in.value == pytest.approx(proxy_value(attempts))
+    assert stand_in.value == pytest.approx(0.8)
 
-    real = outcome_of("socratic-contrast", 0.75, attempts, WEIGHTS)
+    real = outcome_of("socratic-contrast", 0.75, 0.8, WEIGHTS)
     assert real is not None
     assert real.weight == pytest.approx(1.0)
-    assert real.value == pytest.approx(0.95 / 1.2)
+    assert real.value == pytest.approx(normalise_reward(0.75, WEIGHTS))
 
 
-def test_a_decision_with_no_answers_and_no_result_says_nothing() -> None:
-    assert outcome_of("socratic-contrast", None, [], WEIGHTS) is None
+def test_a_decision_with_nothing_to_go_on_counts_for_nothing() -> None:
+    assert outcome_of("socratic-contrast", None, None, WEIGHTS) is None
 
 
-def test_short_term_value_blends_success_explanation_and_hints() -> None:
-    # 0.5 * 1 + 0.3 * 0.8 + 0.2 * (1 - 0 / 3) = 0.94
-    assert proxy_value([AttemptSummary(True, 0, 0.8)]) == pytest.approx(0.94)
-    # With no explanation graded, success stands in: 0.5 * 0 + 0.3 * 0 + 0.2 * (1 - 3/3)
-    assert proxy_value([AttemptSummary(False, 5, None)]) == pytest.approx(0.0)
-    # The mean over the attempts made under the decision.
-    both = [AttemptSummary(True, 0, 0.8), AttemptSummary(False, 5, None)]
-    assert proxy_value(both) == pytest.approx(0.47)
+def test_the_stand_in_is_explanation_and_next_day_recall_never_a_right_answer_now() -> (
+    None
+):
+    """The two stand-ins the spec names. A right answer in the lesson is not one of them."""
+    assert stand_in_value([], None) is None
+    assert stand_in_value([0.8], None) == pytest.approx(0.8)
+    assert stand_in_value([0.8, 0.4], None) == pytest.approx(0.6)
+    assert stand_in_value([], True) == pytest.approx(1.0)
+    assert stand_in_value([], False) == pytest.approx(0.0)
+    assert stand_in_value([0.8, 0.4], False) == pytest.approx(0.3)
+    assert stand_in_value([0.5], True) == pytest.approx(0.75)
 
 
 def test_choice_follows_the_chance_of_being_best() -> None:

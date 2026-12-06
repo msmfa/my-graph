@@ -15,7 +15,7 @@ from typing import cast
 
 import pytest
 from pyshacl import validate  # pyright: ignore[reportUnknownVariableType]
-from rdflib import BNode, Graph, Namespace, URIRef
+from rdflib import BNode, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 from rdflib.plugins.sparql import prepareQuery
 from rdflib.query import ResultRow
@@ -169,3 +169,36 @@ def test_the_validator_is_much_quicker_than_the_plain_way_on_a_long_history(
 
     assert quick == plain == []
     assert quick_time < plain_time / 2
+
+
+def test_every_check_query_is_compared_on_at_least_one_fixture(
+    validator: Validator,
+) -> None:
+    """The comparison above means something only for a query that finds something."""
+    exercised: set[str] = set()
+    for file in BROKEN:
+        learner = broken_learner(file)
+        if can_be_written_down(learner):
+            found = validator.findings(FIXTURE_LEARNER, learner, read_good)
+            exercised |= {finding.split(":")[0] for finding in found}
+    queries = {
+        file.stem
+        for folder in (
+            "learner-checks",
+            "learner-catalog-checks",
+            "learner-pack-checks",
+        )
+        for file in (MODEL / "queries" / folder).glob("*.rq")
+    }
+    assert queries != set()
+    assert queries - exercised == set()
+
+
+def test_text_that_cannot_be_written_down_is_a_finding_not_a_crash(
+    validator: Validator,
+) -> None:
+    learner = good("learner.ttl")
+    correction = next(learner.subjects(LP.statement, None))
+    learner.set((correction, LP.statement, Literal("half a pair \ud83d")))
+    found = validator.findings(FIXTURE_LEARNER, learner, read_good)
+    assert any(finding.startswith("unreadable:") for finding in found)

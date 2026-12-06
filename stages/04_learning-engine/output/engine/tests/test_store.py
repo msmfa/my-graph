@@ -231,3 +231,13 @@ def test_a_store_that_cannot_be_reached_is_a_503(
     body = response.json()
     assert body["kind"] == "error" and body["code"] == "store_unavailable"
     assert "graphdb.internal" not in body["message"]
+
+
+def test_a_store_that_answers_404_for_a_missing_graph_is_read_as_empty() -> None:
+    """RDF4J's documentation is not clear which a missing graph gives: either is handled."""
+    stand_in = StandIn(missing_graph_status=404)
+    store = GraphDBStore(stand_in.client(), "learning-platform")
+    assert len(store.read(SCRATCH)) == 0
+    store.drop(SCRATCH)
+    store.write(SCRATCH, some_graph())
+    assert triples(store.read(SCRATCH)) == triples(some_graph())

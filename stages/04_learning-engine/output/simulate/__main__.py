@@ -28,6 +28,8 @@ SCENARIOS: tuple[Scenario, ...] = (
 )
 MEASURES = ("delayed_recall", "transfer", "hint_use", "reward", "best_share")
 STRENGTHS = (0.0, 4.0, 10.0, 30.0)
+DEFAULT_BEST_SHARES = (0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 1.0)
+"""For the break-even: how many learners the usual approach suits best."""
 
 
 def _mean(values: list[float]) -> float:
@@ -51,19 +53,68 @@ def _summary(values: list[float]) -> dict[str, float]:
     }
 
 
-def _against(results: list[Result], baseline: list[Result]) -> dict[str, Any]:
+def _gains(results: list[Result], others: list[Result], measure: str) -> dict[str, Any]:
+    gains = [
+        float(getattr(r, measure)) - float(getattr(o, measure))
+        for r, o in zip(results, others, strict=True)
+    ]
+    return {**_summary(gains), "seeds_ahead": sum(1 for gain in gains if gain > 0)}
+
+
+def _against(
+    results: list[Result], baseline: list[Result], at_random: list[Result]
+) -> dict[str, Any]:
+    """Each measure, next to the fixed default and next to choosing at random."""
     found: dict[str, Any] = {}
     for measure in MEASURES:
         values = [float(getattr(r, measure)) for r in results]
-        gains = [
-            float(getattr(r, measure)) - float(getattr(b, measure))
-            for r, b in zip(results, baseline, strict=True)
-        ]
+        over_default = _gains(results, baseline, measure)
         found[measure] = {
             **_summary(values),
-            "gain_over_fixed_default": _summary(gains),
-            "seeds_ahead": sum(1 for gain in gains if gain > 0),
+            "gain_over_fixed_default": {
+                "mean": over_default["mean"],
+                "standard_error": over_default["standard_error"],
+            },
+            "seeds_ahead": over_default["seeds_ahead"],
+            "gain_over_random": _gains(results, at_random, measure),
         }
+    return found
+
+
+def _break_even(world: World, seeds: list[int]) -> dict[str, Any]:
+    """The chooser next to both baselines, as the usual approach suits more learners.
+
+    The chooser is run twice: as set, and leaning on similar learners as
+    hard as the strongest setting tried above.
+    """
+    strong = replace(EngineSettings(), prior_strength=STRENGTHS[-1])
+    found: dict[str, Any] = {}
+    for share in DEFAULT_BEST_SHARES:
+        there = replace(world, scenario="varied", default_best_share=share)
+        runs = {
+            policy: [run(there, policy, seed) for seed in seeds]
+            for policy in ("fixed-default", "random", "bandit")
+        }
+        runs["bandit-strong-lean"] = [
+            run(there, "bandit", seed, strong) for seed in seeds
+        ]
+        found[str(share)] = {
+            measure: {
+                **{
+                    policy: _summary([float(getattr(r, measure)) for r in runs[policy]])
+                    for policy in runs
+                },
+                "bandit_over_fixed_default": _gains(
+                    runs["bandit"], runs["fixed-default"], measure
+                ),
+                "bandit_over_random": _gains(runs["bandit"], runs["random"], measure),
+                "strong_lean_over_fixed_default": _gains(
+                    runs["bandit-strong-lean"], runs["fixed-default"], measure
+                ),
+            }
+            for measure in ("delayed_recall", "transfer", "reward")
+        }
+        print(f"done: default best for {share}", file=sys.stderr)
     return found
 
 
@@ -85,14 +136,12 @@ def main() -> None:
     for scenario in SCENARIOS:
         there = replace(world, scenario=scenario)
         baseline = [run(there, "fixed-default", seed) for seed in seeds]
+        at_random = [run(there, "random", seed) for seed in seeds]
+        ready = {"fixed-default": baseline, "random": at_random}
         by_policy: dict[str, Any] = {}
         for policy in POLICIES:
-            results = (
-                baseline
-                if policy == "fixed-default"
-                else [run(there, policy, seed) for seed in seeds]
-            )
-            by_policy[policy] = _against(results, baseline)
+            results = ready.get(policy) or [run(there, policy, seed) for seed in seeds]
+            by_policy[policy] = _against(results, baseline, at_random)
             by_policy[policy]["tests_per_run"] = results[0].tests
             by_policy[policy]["best_share_first_lessons"] = _summary(
                 [r.best_share_first_lessons for r in results]
@@ -105,12 +154,14 @@ def main() -> None:
         for strength in STRENGTHS:
             settings = replace(EngineSettings(), prior_strength=strength)
             results = [run(there, "bandit", seed, settings) for seed in seeds]
-            by_strength[str(strength)] = _against(results, baseline)
+            by_strength[str(strength)] = _against(results, baseline, at_random)
         report["scenarios"][scenario] = {
             "policies": by_policy,
             "prior_strength": by_strength,
         }
         print(f"done: {scenario}", file=sys.stderr)
+
+    report["default_best_share"] = _break_even(world, seeds)
 
     study_world = replace(
         world, learners_per_band=max(10, world.learners_per_band // 3)

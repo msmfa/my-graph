@@ -60,15 +60,6 @@ class Outcome:
 
 
 @dataclass(frozen=True)
-class AttemptSummary:
-    """What the stand-in reads from one answer."""
-
-    success: bool
-    hints: int
-    explanation_score: float | None
-
-
-@dataclass(frozen=True)
 class Choice:
     approach: str
     propensity: float
@@ -99,35 +90,35 @@ def normalise_reward(value: float, weights: RewardWeights) -> float:
     return min(1.0, max(0.0, (value - worst) / (best - worst)))
 
 
-def proxy_value(attempts: Sequence[AttemptSummary]) -> float:
-    """The short-term stand-in for a reward, from 0 to 1.
+def stand_in_value(
+    explanations: Sequence[float], recalled_next_day: bool | None
+) -> float | None:
+    """The short-term stand-in for a reward, from 0 to 1; None with nothing to go on.
 
-    Half is whether the answers were right, three tenths how well the
-    learner explained them (or, ungraded, whether they were right), and two
-    tenths how few hints were needed, counting up to three per answer.
+    Two things count, the two the spec names: how well the learner explained
+    their answers in the lesson (the mean of the grades given), and whether
+    they recalled the concept unaided when it next came up a day or more
+    later. Getting an answer right in the lesson itself counts for nothing.
     """
-    total = 0.0
-    for attempt in attempts:
-        right = 1.0 if attempt.success else 0.0
-        explained = (
-            right if attempt.explanation_score is None else attempt.explanation_score
-        )
-        unaided = 1.0 - min(attempt.hints, 3) / 3
-        total += 0.5 * right + 0.3 * explained + 0.2 * unaided
-    return total / len(attempts)
+    parts: list[float] = []
+    if explanations:
+        parts.append(sum(explanations) / len(explanations))
+    if recalled_next_day is not None:
+        parts.append(1.0 if recalled_next_day else 0.0)
+    return sum(parts) / len(parts) if parts else None
 
 
 def outcome_of(
     approach: str,
     recorded_reward: float | None,
-    attempts: Sequence[AttemptSummary],
+    stand_in: float | None,
     weights: RewardWeights,
 ) -> Outcome | None:
     """What one decision counts for: the real result if it is in, else the stand-in."""
     if recorded_reward is not None:
         return Outcome(approach, normalise_reward(recorded_reward, weights), 1.0)
-    if attempts:
-        return Outcome(approach, proxy_value(attempts), weights.stand_in)
+    if stand_in is not None:
+        return Outcome(approach, min(1.0, max(0.0, stand_in)), weights.stand_in)
     return None
 
 

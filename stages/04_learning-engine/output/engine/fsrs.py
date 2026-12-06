@@ -97,6 +97,10 @@ def retrievability(
     return (1 + _factor(decay) * max(0.0, elapsed_days) / stability) ** decay
 
 
+LONGEST_INTERVAL_DAYS = 36500.0
+"""No review is put off for more than a hundred years, as in py-fsrs."""
+
+
 def interval_days(
     stability: float,
     desired_retention: float = 0.9,
@@ -111,7 +115,7 @@ def interval_days(
     """
     decay = -parameters[20]
     days = (stability * speed / _factor(decay)) * (desired_retention ** (1 / decay) - 1)
-    return max(SHORTEST_INTERVAL_DAYS, days)
+    return min(LONGEST_INTERVAL_DAYS, max(SHORTEST_INTERVAL_DAYS, days))
 
 
 def _clamp_difficulty(difficulty: float) -> float:
@@ -230,6 +234,12 @@ def fit_speed(
     so three lapses cannot swing it far but three hundred can. Reviews on
     the same day as the one before say nothing about forgetting and are
     left out.
+
+    This is an approximation. Each review's stability is taken as given,
+    worked out for the usual learner, and only scaled by the candidate
+    speed; it is not worked out afresh for each candidate. The exact fit
+    would follow each memory forward under each speed and costs many times
+    more.
     """
     spaced = [past for past in reviews if past.elapsed_days >= 1]
 

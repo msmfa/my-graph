@@ -36,7 +36,13 @@ class EngineSettings:
     prior_strength: float = 4.0
     """How many results the experience of similar learners counts for, at most."""
     least_similar_learners: int = 5
-    """Similar learners' results are used only when at least this many have some,
-    so that no one learner's results can be read off another's starting point."""
+    """Similar learners' results are used only when at least this many have some.
+    This is a head count and no more: it keeps a starting point from resting on
+    one or two people, but someone who can watch a starting point before and
+    after one learner's result arrives can still tell which way it went."""
+    clock_allowance_seconds: float = 300.0
+    """An answer may be timed this far ahead of the engine's clock, and no further."""
+    oldest_answer_days: float = 366.0
+    """An answer timed longer ago than this is refused."""
     recent_whys: int = 5
     similar_learners_cache_seconds: float = 60.0

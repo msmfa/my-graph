@@ -6,6 +6,8 @@ learner's graph must still pass all of stage 02's checks.
 
 from __future__ import annotations
 
+import json
+import random
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -15,6 +17,9 @@ from fastapi.testclient import TestClient
 from rdflib import Graph, Namespace, URIRef
 from rdflib.namespace import RDF
 
+from engine.app import create_app
+from engine.config import EngineSettings
+from engine.service import Engine
 from engine.store import GraphStore
 from engine.tests.conftest import (
     BASE,
@@ -799,3 +804,239 @@ def test_the_openapi_description_lists_every_endpoint(client: TestClient) -> Non
     }
     found = {(method, path) for path, methods in paths.items() for method in methods}
     assert found == expected
+
+
+# ------------------------------------------------- times a client may send
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        "9999-12-01T00:00:00Z",
+        "2200-01-01T00:00:00Z",
+        "2026-12-01T09:06:00Z",  # six minutes ahead of the engine's clock
+        "2025-11-29T09:00:00Z",  # more than a year ago
+        "0001-01-01T00:30:00+01:00",
+        "9999-12-31T23:30:00-01:00",
+        "2026-12-01T09:00:00",  # no time zone
+    ],
+)
+def test_an_answer_timed_outside_what_is_possible_is_refused(
+    client: TestClient, store: GraphStore, when: str
+) -> None:
+    learner_id = new_learner(client)
+    before = set(learner_graph(store, learner_id))
+    response = client.post(
+        "/events", json=attempt(learner_id, "gradient-recall", at=when)
+    )
+    assert is_error(response, 422, "invalid")
+    assert set(learner_graph(store, learner_id)) == before
+    # The learner is not harmed: the next answer is recorded as usual.
+    assert (
+        client.post("/events", json=attempt(learner_id, "gradient-recall")).status_code
+        == 200
+    )
+
+
+def test_an_answer_may_be_timed_a_little_ahead_or_some_while_ago(
+    client: TestClient,
+) -> None:
+    learner_id = new_learner(client)
+    for when in ("2026-12-01T09:04:00Z", "2026-11-20T18:30:00+01:00"):
+        response = client.post(
+            "/events", json=attempt(learner_id, "gradient-recall", at=when)
+        )
+        assert response.status_code == 200, response.text
+
+
+# ------------------------------------------------------- one shape of error
+
+
+def test_an_unknown_address_and_a_wrong_method_are_errors_of_the_one_shape(
+    client: TestClient,
+) -> None:
+    assert is_error(client.get("/no-such-thing"), 404, "not_found")
+    assert is_error(client.put("/learners"), 405, "invalid")
+
+
+def test_a_fault_inside_the_engine_is_an_error_of_the_one_shape(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(learner_id: str) -> None:
+        raise RuntimeError("secret detail at http://graphdb.internal:7200")
+
+    monkeypatch.setattr(engine, "profile", broken)
+    with TestClient(create_app(engine), raise_server_exceptions=False) as client:
+        response = client.get(f"/learners/{FIXTURE_LEARNER}/profile")
+    assert is_error(response, 500, "internal")
+    assert "secret" not in response.text and "graphdb" not in response.text
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"response": "x" * 4001},
+        {"response": "half a pair \ud83d"},
+        {"duration_seconds": 1e308},
+        {"duration_seconds": 86401},
+        {"hints_used": 1001},
+        {"misconception": "m" * 501},
+    ],
+    ids=[
+        "long-response",
+        "lone-surrogate",
+        "huge-duration",
+        "day-long",
+        "hints",
+        "long-address",
+    ],
+)
+def test_an_answer_too_big_or_unreadable_is_refused_by_field(
+    client: TestClient, changes: Json
+) -> None:
+    learner_id = new_learner(client)
+    # Sent as plain text, as a client would send it: half a character goes as an escape.
+    body = json.dumps(attempt(learner_id, "gradient-recall", **changes))
+    response = client.post(
+        "/events", content=body, headers={"Content-Type": "application/json"}
+    )
+    assert is_error(response, 422, "invalid")
+    assert next(iter(changes)) in response.json()["message"]
+
+
+def test_a_learner_cannot_be_created_with_endless_lists(client: TestClient) -> None:
+    many = [f"interest {n}" for n in range(21)]
+    assert is_error(
+        client.post("/learners", json={**NEW_LEARNER, "interests": many}),
+        422,
+        "invalid",
+    )
+    same = [{"type": "ExtraTime", "set_by": "SetByTeacher"}] * 13
+    assert is_error(
+        client.post("/learners", json={**NEW_LEARNER, "accommodations": same}),
+        422,
+        "invalid",
+    )
+
+
+@pytest.mark.parametrize(
+    "preference",
+    [
+        "no_interest_analogies",
+        "prefers_direct_explanations",
+        "prefers_guiding_questions",
+        "other",
+    ],
+)
+def test_a_preference_in_the_learners_words_fits_at_its_longest(
+    client: TestClient, store: GraphStore, validator: Validator, preference: str
+) -> None:
+    learner_id = new_learner(client)
+    body = {"kind": "preference", "preference": preference, "statement": "w" * 400}
+    response = client.patch(f"/learners/{learner_id}/profile", json=body)
+    assert response.status_code == 200, response.text
+    assert_valid(store, validator, learner_id)
+    too_long = {**body, "statement": "w" * 401}
+    response = client.patch(f"/learners/{learner_id}/profile", json=too_long)
+    assert is_error(response, 422, "invalid")
+    assert "statement" in response.json()["message"]
+
+
+# ------------------------------------------------------ the why is true
+
+
+def engine_with_seed(
+    store: GraphStore, validator: Validator, clock: Clock, seed: int
+) -> Engine:
+    return Engine(
+        store=store,
+        validator=validator,
+        settings=EngineSettings(),
+        clock=clock,
+        rng=random.Random(seed),
+    )
+
+
+def test_a_new_learners_first_why_claims_nothing_has_worked_yet(
+    store: GraphStore, validator: Validator, clock: Clock
+) -> None:
+    chosen: set[str] = set()
+    for seed in range(12):
+        engine = engine_with_seed(store, validator, clock, seed)
+        with TestClient(create_app(engine)) as client:
+            step = next_step(client, new_learner(client, age_band="Age18Plus"))
+        chosen.add(step["approach"])
+        assert "do not yet know what suits you" in step["why"], step["why"]
+        assert "worked" not in step["why"], step["why"]
+        if step["approach"] == WORKED:
+            assert "usual starting point" in step["why"]
+        else:
+            assert "usual starting point" not in step["why"]
+    assert chosen == {WORKED, SOCRATIC}
+
+
+BAD = {"delayed_recall": 0.0, "transfer_success": 0.0, "hint_use": 1.0}
+
+
+def test_the_why_never_says_an_approach_worked_when_it_did_not(
+    store: GraphStore, validator: Validator, clock: Clock
+) -> None:
+    """A first lesson, then two more goes at the topic that go badly: each reason is true.
+
+    A first lesson and a later go at the same topic are judged apart, so the
+    first of the later goes has nothing to go on, and says so.
+    """
+    for seed in range(8):
+        engine = engine_with_seed(store, validator, clock, seed)
+        with TestClient(create_app(engine)) as client:
+            learner_id = new_learner(client, age_band="Age18Plus")
+            steps: list[Json] = []
+            for _ in range(3):
+                steps.append(next_step(client, learner_id))
+                outcome = {
+                    "kind": "delayed_outcome",
+                    "decision_id": steps[-1]["decision_id"],
+                }
+                assert (
+                    client.post("/rewards", json={**outcome, **BAD}).status_code == 200
+                )
+        _, second, third = steps
+        assert "worked" not in second["why"], second["why"]
+        assert "gone well for you" not in second["why"], second["why"]
+        assert "when you come back to a topic" in second["why"], second["why"]
+        assert "worked" not in third["why"], third["why"]
+        if third["approach"] == second["approach"]:
+            assert "has not gone well" in third["why"], third["why"]
+        else:
+            assert "finding out whether it suits you better" in third["why"], third[
+                "why"
+            ]
+
+
+def test_the_why_says_worked_best_only_of_the_best_of_those_tried(
+    client: TestClient,
+) -> None:
+    learner_id = new_learner(client, age_band="Age18Plus")
+    tried: set[str] = set()
+    seen_best = False
+    for _ in range(40):
+        step = next_step(client, learner_id)
+        if tried == {WORKED, SOCRATIC}:
+            if step["approach"] == SOCRATIC:
+                seen_best = True
+                assert "has worked best for you so far" in step["why"], step["why"]
+            else:
+                assert "worked best" not in step["why"], step["why"]
+        good = 1.0 if step["approach"] == SOCRATIC else 0.0
+        client.post(
+            "/rewards",
+            json={
+                "kind": "delayed_outcome",
+                "decision_id": step["decision_id"],
+                "delayed_recall": good,
+                "transfer_success": good,
+                "hint_use": 1.0 - good,
+            },
+        )
+        tried.add(step["approach"])
+    assert seen_best

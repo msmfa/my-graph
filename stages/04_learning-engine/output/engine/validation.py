@@ -143,9 +143,10 @@ class Validator:
         catalog, approaches = vocabulary.catalog_graph, vocabulary.approaches_graph
         try:
             load(_LEARNER, learner)
-        except SyntaxError:
+        except (SyntaxError, UnicodeError):
             # An address or value that cannot be written down as N-Triples (a line
-            # break inside an address, say) cannot be sent to the store either.
+            # break inside an address, half of a surrogate pair in some text)
+            # cannot be sent to the store either.
             return sorted(
                 [*found, "unreadable: the graph holds something no store can hold"]
             )

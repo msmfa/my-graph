@@ -1,0 +1,13 @@
+# What is kept out of the build (docker reads this file because it sits beside
+# the Dockerfile and carries its name). The build is run from the workspace
+# root, so without this the whole workspace, its history and any local
+# secrets would be sent to the builder.
+.git
+.venv
+**/.env
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+_memory
+packs
+stages/04_learning-engine/output/engine/tests

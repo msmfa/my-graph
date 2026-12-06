@@ -32,4 +32,6 @@ EXPOSE 8000
 
 # One worker: changes to one learner are kept in order by a lock held in this
 # process (see README, "What it does not do yet").
-CMD ["/app/.venv/bin/uvicorn", "engine.app:from_environment", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+# No access log: a request's address holds the learner's id, and deleting a
+# learner must leave nothing of them behind, log lines included.
+CMD ["/app/.venv/bin/uvicorn", "engine.app:from_environment", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]

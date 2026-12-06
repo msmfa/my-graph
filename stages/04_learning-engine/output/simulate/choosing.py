@@ -5,10 +5,18 @@ The ways of choosing an approach:
 - ``fixed-default``: always the usual approach;
 - ``bandit``: the engine's chooser, with everything it has;
 - ``bandit-no-similar``: the same without starting beliefs from similar learners;
-- ``bandit-stand-ins-only``: the same, but the delayed results never arrive.
+- ``bandit-stand-ins-only``: the same, but the delayed results never arrive;
+- ``random``: any approach, with an equal chance each, learning nothing. Where
+  the usual approach suits few learners, this too beats the fixed default, so
+  it is the chooser's second baseline.
 
 Beliefs are built by the engine's own functions (``prior_from_similar``,
-``posterior``, ``outcome_of``, ``reward``, ``sample``). The ledger below only
+``posterior``, ``stand_in_value``, ``outcome_of``, ``reward``, ``sample``).
+A lesson's stand-in is entered as soon as the lesson is over, though one of
+its two parts is a recall a day later: every lesson here is at least a day
+before the learner's next.
+
+The ledger below only
 keeps running totals so that a run of many learners stays quick; a test
 checks that it gives the beliefs the engine gives for the same history.
 """
@@ -21,19 +29,26 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from engine import bandit
-from engine.bandit import Arm, AttemptSummary, Outcome
+from engine.bandit import Arm, Outcome
 from engine.config import EngineSettings
 from simulate.world import (
     Luck,
     World,
     delayed_result,
-    in_lesson,
     is_learned,
     luck_of,
     make_learners,
+    soon_after,
 )
 
-POLICIES = ("fixed-default", "bandit", "bandit-no-similar", "bandit-stand-ins-only")
+POLICIES = (
+    "fixed-default",
+    "random",
+    "bandit",
+    "bandit-no-similar",
+    "bandit-stand-ins-only",
+)
+LEARNS_NOTHING = ("fixed-default", "random")
 FIRST_LESSONS = 3
 
 
@@ -100,10 +115,10 @@ class Ledger:
         context: str,
         decision: int,
         approach: str,
-        attempts: Sequence[AttemptSummary],
+        value: float | None,
     ) -> None:
-        """A lesson's answers are in; its delayed result is not."""
-        outcome = bandit.outcome_of(approach, None, attempts, self._settings.weights)
+        """A lesson's stand-in is in; its delayed result is not."""
+        outcome = bandit.outcome_of(approach, None, value, self._settings.weights)
         self._set(learner, band, context, decision, outcome)
 
     def real_result(
@@ -114,14 +129,13 @@ class Ledger:
         context: str,
         decision: int,
         approach: str,
-        attempts: Sequence[AttemptSummary],
         recall: float,
         transfer: float,
         hint_use: float,
     ) -> float:
         """The delayed result arrives and takes the stand-in's place."""
         value = bandit.reward(recall, transfer, hint_use, self._settings.weights)
-        outcome = bandit.outcome_of(approach, value, attempts, self._settings.weights)
+        outcome = bandit.outcome_of(approach, value, None, self._settings.weights)
         self._set(learner, band, context, decision, outcome)
         return value
 
@@ -160,7 +174,6 @@ class _Pending:
     approach: str
     context: str
     learned: bool
-    attempts: tuple[AttemptSummary, ...]
     luck: Luck
 
 
@@ -206,14 +219,13 @@ def run(
                     world, learner, lesson.approach, lesson.learned, lesson.luck
                 )
                 value = bandit.reward(recall, transfer, hints, settings.weights)
-                if policy not in ("fixed-default", "bandit-stand-ins-only"):
+                if policy not in (*LEARNS_NOTHING, "bandit-stand-ins-only"):
                     ledger.real_result(
                         learner=learner.number,
                         band=learner.band,
                         context=lesson.context,
                         decision=lesson.decision,
                         approach=lesson.approach,
-                        attempts=lesson.attempts,
                         recall=recall,
                         transfer=transfer,
                         hint_use=hints,
@@ -236,6 +248,8 @@ def run(
                     mine.next_concept += 1
                 if policy == "fixed-default":
                     approach = world.default
+                elif policy == "random":
+                    approach = rng.choice(world.approaches)
                 else:
                     arms = ledger.arms(
                         learner=learner.number,
@@ -245,16 +259,18 @@ def run(
                     )
                     approach = bandit.sample(arms, rng)
                 luck = luck_of(seed, learner.number, mine.lessons)
-                attempts = in_lesson(world, learner, approach, luck)
                 learned = is_learned(world, learner, approach, context == "retry", luck)
-                if policy != "fixed-default":
+                if policy not in LEARNS_NOTHING:
+                    grade, next_day = soon_after(
+                        world, learner, approach, learned, luck
+                    )
                     ledger.stand_in(
                         learner=learner.number,
                         band=learner.band,
                         context=context,
                         decision=mine.lessons,
                         approach=approach,
-                        attempts=attempts,
+                        value=bandit.stand_in_value([grade], next_day),
                     )
                 mine.pending.append(
                     _Pending(
@@ -263,7 +279,6 @@ def run(
                         approach,
                         context,
                         learned,
-                        attempts,
                         luck,
                     )
                 )

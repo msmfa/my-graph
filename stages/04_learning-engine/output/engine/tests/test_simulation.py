@@ -15,7 +15,7 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from engine.bandit import Arm
+from engine.bandit import Arm, stand_in_value
 from engine.config import EngineSettings
 from engine.service import Engine
 from engine.tests.conftest import SOCRATIC, WORKED
@@ -23,7 +23,7 @@ from engine.tests.test_api import new_learner, next_step
 from simulate.choosing import Ledger, Result
 from simulate.choosing import run as simulate
 from simulate.forgetting import ForgettingStudy, forgetting_study
-from simulate.world import World, make_learners
+from simulate.world import World, luck_of, make_learners, soon_after
 
 SMALL = World(learners_per_band=30, weeks=16)
 SEEDS = (1, 2, 3, 4, 5)
@@ -60,6 +60,84 @@ def test_made_up_learners_have_a_known_forgetting_rate_and_a_hidden_best_approac
     assert max(speeds) - min(speeds) > 1.0
 
 
+def test_the_share_of_learners_the_default_suits_best_can_be_set() -> None:
+    for share in (0.0, 0.5, 1.0):
+        learners = make_learners(replace(SMALL, default_best_share=share), seed=1)
+        suited = [learner for learner in learners if learner.best == SMALL.default]
+        assert len(suited) / len(learners) == pytest.approx(share, abs=0.12)
+
+
+def test_soon_after_a_lesson_the_engine_sees_an_explanation_and_next_day_recall() -> (
+    None
+):
+    """The two stand-ins the spec names. Neither is whether an answer was right."""
+    someone = make_learners(SMALL, seed=1)[0]
+    even = replace(someone, speed=1.0, fit={name: 0.6 for name in SMALL.approaches})
+    other = next(name for name in SMALL.approaches if name != SMALL.default)
+
+    def stand_in(approach: str, learned: bool) -> float:
+        values: list[float] = []
+        for lesson in range(400):
+            luck = luck_of(1, even.number, lesson)
+            grade, recalled = soon_after(SMALL, even, approach, learned, luck)
+            assert 0.0 <= grade <= 1.0
+            value = stand_in_value([grade], recalled)
+            assert value is not None
+            values.append(value)
+        return mean(values)
+
+    # A lesson that was learned shows soon after, though not for certain.
+    assert stand_in(other, True) > stand_in(other, False) + 0.2
+    assert stand_in(other, True) < 0.95
+    # The usual approach looks better soon after than it lasts.
+    assert stand_in(SMALL.default, False) > stand_in(other, False) + 0.05
+
+
+def test_choosing_at_random_uses_every_approach_alike() -> None:
+    result = run(SMALL, "random", seed=1)
+    assert set(result.approach_share) == set(SMALL.approaches)
+    for share in result.approach_share.values():
+        assert share == pytest.approx(1 / len(SMALL.approaches), abs=0.03)
+
+
+def test_the_bandit_beats_choosing_at_random() -> None:
+    """Where the usual approach suits few, any change of approach beats it.
+
+    So beating the fixed default is not enough: the chooser must also beat
+    a chooser that learns nothing.
+    """
+    recall: list[float] = []
+    transfer: list[float] = []
+    for seed in SEEDS:
+        at_random = run(SMALL, "random", seed)
+        bandit = run(SMALL, "bandit", seed)
+        recall.append(bandit.delayed_recall - at_random.delayed_recall)
+        transfer.append(bandit.transfer - at_random.transfer)
+    assert mean(recall) > 0.01
+    assert mean(transfer) > 0.02
+    assert sum(1 for gain in recall if gain > 0) >= 4
+
+
+def test_the_gain_falls_as_the_default_suits_more_learners_and_turns_to_a_loss() -> (
+    None
+):
+    """The chooser pays only where the usual approach is not best for most."""
+    gains: list[float] = []
+    for share in (0.1, 0.5, 0.9):
+        world = replace(SMALL, default_best_share=share)
+        gains.append(
+            mean(
+                [
+                    run(world, "bandit", seed).delayed_recall
+                    - run(world, "fixed-default", seed).delayed_recall
+                    for seed in SEEDS[:3]
+                ]
+            )
+        )
+    assert gains[0] > gains[1] > gains[2]
+    assert gains[0] > 0 > gains[2]
+
+
 def test_the_fixed_default_always_uses_the_default() -> None:
     result = run(SMALL, "fixed-default", seed=1)
     assert result.approach_share == {SMALL.default: 1.0}
@@ -80,13 +158,16 @@ def test_the_bandit_beats_the_fixed_default_on_delayed_recall_and_transfer() -> 
 
 
 def test_the_bandit_finds_the_hidden_best_approach_more_often_as_weeks_pass() -> None:
+    rises: list[float] = []
     for seed in SEEDS:
         result = run(SMALL, "bandit", seed)
         early = mean(result.best_share_by_week[:4])
         late = mean(result.best_share_by_week[-4:])
-        assert late > early + 0.1, seed
+        assert late > early + 0.05, seed
+        rises.append(late - early)
         # Well above picking at random (a quarter), though still short of always.
         assert late > 1 / len(SMALL.approaches) + 0.1, seed
+    assert mean(rises) > 0.1
 
 
 def test_when_approaches_do_not_differ_the_bandit_is_no_worse() -> None:
@@ -106,7 +187,7 @@ def test_when_the_default_is_best_for_everyone_the_bandit_gives_up_little() -> N
         bandit = run(world, "bandit", seed)
         losses.append(default.delayed_recall - bandit.delayed_recall)
     # Trying the other approaches costs something when the usual one was best all along.
-    assert 0 <= mean(losses) < 0.12
+    assert 0 <= mean(losses) < 0.1
 
 
 def test_real_results_do_better_than_stand_ins_alone() -> None:
@@ -171,7 +252,6 @@ def test_the_simulated_chooser_believes_what_the_engine_would(
             context="first",
             decision=0,
             approach=wanted[preference],
-            attempts=(),
             recall=recall,
             transfer=transfer,
             hint_use=hint_use,

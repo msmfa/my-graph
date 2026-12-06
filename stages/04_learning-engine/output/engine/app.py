@@ -15,6 +15,7 @@ from typing import Annotated
 from fastapi import Body, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 from engine import schemas
 from engine.config import EngineSettings
@@ -30,6 +31,10 @@ ERRORS: dict[int | str, dict[str, object]] = {
     422: {
         "model": schemas.Error,
         "description": "The request does not fit the data model.",
+    },
+    500: {
+        "model": schemas.Error,
+        "description": "Something went wrong inside the engine.",
     },
     503: {
         "model": schemas.Error,
@@ -80,6 +85,20 @@ def create_app(engine: Engine) -> FastAPI:
     @app.exception_handler(StoreError)
     def _store_down(request: Request, error: StoreError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return _error(503, "store_unavailable", "the graph store could not be reached")
+
+    @app.exception_handler(HTTPException)
+    def _no_such_route(request: Request, error: HTTPException) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        # An address or a method the API does not have.
+        if error.status_code == 404:
+            return _error(404, "not_found", "there is nothing at this address")
+        if error.status_code == 405:
+            return _error(405, "invalid", "this address does not take that method")
+        return _error(error.status_code, "invalid", "the request could not be read")
+
+    @app.exception_handler(Exception)
+    def _fault(request: Request, error: Exception) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        # Say nothing of what went wrong: the detail may name a learner or a host.
+        return _error(500, "internal", "something went wrong inside the engine")
 
     @app.post(
         "/learners",

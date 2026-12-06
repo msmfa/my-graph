@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer
 
 
 def _zulu(when: datetime) -> str:
@@ -21,8 +21,26 @@ def _zulu(when: datetime) -> str:
 
 
 When = Annotated[datetime, PlainSerializer(_zulu, return_type=str)]
-Share = Annotated[float, Field(ge=0, le=1)]
+Share = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 """A number from 0 to 1."""
+
+
+def _readable(text: str) -> str:
+    """Refuse text no store can hold, such as half of a two-part character."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("this is not readable text") from None
+    return text
+
+
+Readable = Annotated[str, AfterValidator(_readable)]
+Address = Annotated[str, AfterValidator(_readable), Field(max_length=500)]
+"""The address or id of something in the graph."""
+Statement = Annotated[
+    str, AfterValidator(_readable), Field(min_length=1, max_length=400)
+]
+"""Something in the learner's own words."""
 
 AgeBand = Literal["Age13to15", "Age16to17", "Age18Plus"]
 AccommodationType = Literal[
@@ -59,8 +77,11 @@ class NewAccommodation(Body):
 class NewLearner(Body):
     kind: Literal["new_learner"]
     age_band: AgeBand
-    interests: list[Annotated[str, Field(min_length=1, max_length=60)]] = []
-    accommodations: list[NewAccommodation] = []
+    interests: Annotated[
+        list[Annotated[Readable, Field(min_length=1, max_length=60)]],
+        Field(max_length=20),
+    ] = []
+    accommodations: Annotated[list[NewAccommodation], Field(max_length=12)] = []
 
 
 class LearnerCreated(Body):
@@ -128,24 +149,22 @@ class Profile(Body):
 
 class KnowsThis(Body):
     kind: Literal["knows_this"]
-    pack: str
-    concept: str
-    statement: Annotated[str, Field(min_length=1, max_length=500)] = "I know this."
+    pack: Address
+    concept: Address
+    statement: Statement = "I know this."
 
 
 class DoesNotKnowThis(Body):
     kind: Literal["does_not_know_this"]
-    pack: str
-    concept: str
-    statement: Annotated[str, Field(min_length=1, max_length=500)] = (
-        "I don't know this."
-    )
+    pack: Address
+    concept: Address
+    statement: Statement = "I don't know this."
 
 
 class PreferenceChange(Body):
     kind: Literal["preference"]
     preference: Preference
-    statement: Annotated[str, Field(min_length=1, max_length=500)] | None = None
+    statement: Statement | None = None
     """The learner's own words. Needed when the preference is "other"."""
 
 
@@ -159,8 +178,8 @@ Correction = Annotated[
 
 class DiagnosticRequest(Body):
     kind: Literal["diagnostic_request"]
-    learner_id: str
-    pack: str
+    learner_id: Address
+    pack: Address
 
 
 class DiagnosticQuestion(Body):
@@ -221,8 +240,8 @@ class LearnerMap(Body):
 
 class NextStepRequest(Body):
     kind: Literal["next_step_request"]
-    learner_id: str
-    pack: str
+    learner_id: Address
+    pack: Address
 
 
 class Decision(Body):
@@ -261,36 +280,37 @@ NextStep = Annotated[
 
 class AttemptEvent(Body):
     kind: Literal["attempt"]
-    learner_id: str
-    question: str
-    decision_id: str | None = None
+    learner_id: Address
+    question: Address
+    decision_id: Address | None = None
     """The decision the answer was made under. Leave out for a diagnostic or a review."""
-    response: str
+    response: Annotated[Readable, Field(max_length=4000)]
     success: bool
-    duration_seconds: Annotated[float, Field(ge=0)]
-    hints_used: Annotated[int, Field(ge=0)] = 0
+    duration_seconds: Annotated[float, Field(ge=0, le=86400, allow_inf_nan=False)]
+    """How long the answer took. No answer takes longer than a day."""
+    hints_used: Annotated[int, Field(ge=0, le=1000)] = 0
     confidence: Share | None = None
     explanation_score: Share | None = None
     error_type: ErrorType | None = None
-    misconception: str | None = None
+    misconception: Address | None = None
     at: datetime | None = None
     """When the answer was given, with its time zone. Now, if left out."""
 
 
 class HintEvent(Body):
     kind: Literal["hint"]
-    attempt_id: str
+    attempt_id: Address
 
 
 class SelfExplanationGrade(Body):
     kind: Literal["self_explanation_grade"]
-    attempt_id: str
+    attempt_id: Address
     score: Share
 
 
 class ConfidenceRating(Body):
     kind: Literal["confidence_rating"]
-    attempt_id: str
+    attempt_id: Address
     confidence: Share
 
 
@@ -331,7 +351,7 @@ class ReviewQueue(Body):
 
 class DelayedOutcome(Body):
     kind: Literal["delayed_outcome"]
-    decision_id: str
+    decision_id: Address
     delayed_recall: Share
     transfer_success: Share
     hint_use: Share
@@ -361,5 +381,5 @@ class DecisionRecordView(Body):
 
 class Error(Body):
     kind: Literal["error"] = "error"
-    code: Literal["not_found", "invalid", "store_unavailable"]
+    code: Literal["not_found", "invalid", "store_unavailable", "internal"]
     message: str

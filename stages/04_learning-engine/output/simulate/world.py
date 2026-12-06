@@ -6,11 +6,14 @@ well each named approach suits them, from 0 to 1). The engine sees neither.
 
 What a lesson leads to:
 
-- *In the lesson*, answers are right more often the better the approach fits,
-  and the usual approach (worked examples first) feels easier still: its
-  answers in the lesson get a bonus that does not last. This is the
-  "fluency" effect the spec's delayed reward exists to see past.
 - *Whether it was learned* depends on the fit alone.
+- *Soon after the lesson* the engine sees the two stand-ins the spec names:
+  a grade for how well the learner explained their answer, and whether they
+  recalled the concept unaided the next day. Both are better when the lesson
+  was learned. The usual approach (worked examples first) looks better still
+  on both, by a bonus that does not last: a worked example just seen is easy
+  to repeat. This is the "fluency" effect the spec's delayed reward exists
+  to see past. Whether an answer in the lesson was right is not looked at.
 - *A week later*, something learned is recalled with the chance the engine's
   own forgetting curve gives for that learner's speed; something never
   learned is recalled only by a lucky guess. Transfer needs recall, and then
@@ -28,7 +31,6 @@ from dataclasses import dataclass
 from typing import Literal
 
 from engine import fsrs
-from engine.bandit import AttemptSummary
 
 Scenario = Literal["varied", "one-best", "default-best", "no-difference"]
 
@@ -55,7 +57,13 @@ class World:
     fit_noise: float = 0.05
     band_leaning: float = 0.6
     """The share of an age band whose best approach is the band's typical one."""
+    default_best_share: float | None = None
+    """In the varied world: the share of learners the usual approach suits best.
+    Left out, it is about one in ten (whoever draws it when not leaning with their band)."""
     fluency_bonus: float = 0.15
+    """What the usual approach adds to how a lesson looks soon after, learned or not."""
+    shallow_next_day: float = 0.3
+    """The chance of recalling, the next day, a lesson that was not learned."""
     speed_spread: float = 0.5
     learned_floor: float = 0.25
     learned_gain: float = 0.7
@@ -77,7 +85,7 @@ class SimLearner:
 class Luck:
     """The dice for one lesson, thrown before any choice is made."""
 
-    in_lesson: tuple[float, float, float, float]
+    soon: tuple[float, float, float, float]
     learned: float
     recall: float
     transfer: float
@@ -99,6 +107,12 @@ def make_learners(world: World, seed: int) -> list[SimLearner]:
                 else rng.choice(world.approaches)
             )
             noise = {name: rng.gauss(0.0, world.fit_noise) for name in world.approaches}
+            if world.default_best_share is not None:
+                # Drawn last, so that the other draws are the same with it or without.
+                suited = rng.random() < world.default_best_share
+                leaning = rng.random() < world.band_leaning
+                elsewhere = rng.choice(others)
+                drawn = world.default if suited else typical if leaning else elsewhere
             if world.scenario == "no-difference":
                 best = world.default
                 fit = {name: 0.6 for name in world.approaches}
@@ -125,22 +139,23 @@ def luck_of(seed: int, learner: int, lesson: int) -> Luck:
     return Luck((throws[0], throws[1], throws[2], throws[3]), *throws[4:])
 
 
-def in_lesson(
-    world: World, learner: SimLearner, approach: str, luck: Luck
-) -> tuple[AttemptSummary, ...]:
-    """Two answers given during the lesson: what the engine sees straight away."""
-    fit = learner.fit[approach]
+def soon_after(
+    world: World, learner: SimLearner, approach: str, learned: bool, luck: Luck
+) -> tuple[float, bool]:
+    """What the engine sees before the delayed test.
+
+    A grade from 0 to 1 for the learner's explanation, and whether they
+    recalled the concept unaided the next day.
+    """
     bonus = world.fluency_bonus if approach == world.default else 0.0
-    right = min(0.95, 0.45 + 0.35 * fit + bonus)
-    unaided = 0.4 + 0.5 * fit
-    return tuple(
-        AttemptSummary(
-            success=luck.in_lesson[2 * n] < right,
-            hints=0 if luck.in_lesson[2 * n + 1] < unaided else 1,
-            explanation_score=None,
-        )
-        for n in range(2)
-    )
+    usual = 0.2 + (0.45 if learned else 0.0) + 0.2 * learner.fit[approach] + bonus
+    grade = min(1.0, max(0.0, usual + 0.3 * (luck.soon[0] - 0.5)))
+    if learned:
+        first = fsrs.first_review(fsrs.Rating.GOOD)
+        chance = fsrs.retrievability(1.0, first.stability * learner.speed)
+    else:
+        chance = world.shallow_next_day
+    return grade, luck.soon[1] < min(0.98, chance + bonus)
 
 
 def is_learned(

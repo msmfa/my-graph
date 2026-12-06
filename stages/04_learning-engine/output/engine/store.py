@@ -115,8 +115,13 @@ class GraphDBStore:
         )
         return cls(client, os.environ.get("GRAPHDB_REPOSITORY", "learning-platform"))
 
-    def _send(self, method: str, path: str, **details: Any) -> httpx.Response:
-        """One request. Whatever goes wrong, the caller sees a StoreError."""
+    def _send(
+        self, method: str, path: str, *, missing_ok: bool = False, **details: Any
+    ) -> httpx.Response:
+        """One request. Whatever goes wrong, the caller sees a StoreError.
+
+        ``missing_ok`` lets a 404 through, for a graph that is not there.
+        """
         try:
             response = self._client.request(method, self._repository + path, **details)
         except httpx.HTTPError as failed:
@@ -124,6 +129,8 @@ class GraphDBStore:
             raise StoreError(
                 f"the graph store could not be reached ({type(failed).__name__})"
             ) from failed
+        if response.status_code == 404 and missing_ok:
+            return response
         if response.status_code >= 400:
             raise StoreError(f"the graph store answered {response.status_code}")
         return response
@@ -143,9 +150,12 @@ class GraphDBStore:
         response = self._send(
             "GET",
             "/rdf-graphs/service",
+            missing_ok=True,
             params={"graph": graph},
             headers={"Accept": NTRIPLES},
         )
+        if response.status_code == 404:
+            return Graph()
         if not response.headers.get("content-type", "").startswith(NTRIPLES):
             raise StoreError("the graph store's answer was not a graph")
         try:
@@ -163,7 +173,9 @@ class GraphDBStore:
         )
 
     def drop(self, graph: str) -> None:
-        self._send("DELETE", "/rdf-graphs/service", params={"graph": graph})
+        self._send(
+            "DELETE", "/rdf-graphs/service", missing_ok=True, params={"graph": graph}
+        )
 
     def graphs(self, prefix: str) -> list[str]:
         response = self._send("GET", "/contexts", headers={"Accept": RESULTS})

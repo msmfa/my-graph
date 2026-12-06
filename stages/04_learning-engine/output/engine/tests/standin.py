@@ -58,8 +58,11 @@ def _results(names: list[str], rows: list[dict[str, Node]]) -> httpx.Response:
 class StandIn:
     """Holds the graphs, and counts the requests it has answered."""
 
-    def __init__(self, repository: str = "learning-platform") -> None:
+    def __init__(
+        self, repository: str = "learning-platform", missing_graph_status: int = 200
+    ) -> None:
         self.memory = InMemoryStore()
+        self._missing = missing_graph_status
         self.requests: list[httpx.Request] = []
         self._root = f"/repositories/{repository}"
 
@@ -78,6 +81,9 @@ class StandIn:
             graph = request.url.params.get("graph")
             if not graph:
                 return httpx.Response(400, text="no graph named")
+            asked_for = method in ("GET", "DELETE") and self._missing != 200
+            if asked_for and len(self.memory.read(graph)) == 0:
+                return httpx.Response(self._missing)
             if method == "GET":
                 if NT not in accept:
                     return httpx.Response(406)

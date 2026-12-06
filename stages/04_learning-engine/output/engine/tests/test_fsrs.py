@@ -156,3 +156,8 @@ def test_same_day_reviews_do_not_inform_the_fit() -> None:
 
 def test_the_default_parameters_are_the_reference_ones() -> None:
     assert Scheduler().parameters == pytest.approx(DEFAULT_PARAMETERS)
+
+
+def test_no_review_is_put_off_for_more_than_a_hundred_years() -> None:
+    assert interval_days(1e12) == pytest.approx(36500.0)
+    assert interval_days(1e300, speed=1e6) == pytest.approx(36500.0)
