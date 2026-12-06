@@ -1,0 +1,780 @@
+# The ontology of the adaptive learning platform: every class, relation and
+# fixed value that data in the graph may use.
+#
+# Our own terms live in one namespace (lp:). Where the spec says a class is
+# "based on" an open vocabulary, the class is a subclass of that vocabulary's
+# term, and the vocabulary's own properties are used as they are:
+#
+#   SKOS    skos:prefLabel, skos:definition, skos:broader, skos:inScheme
+#   PROV-O  prov:wasDerivedFrom, prov:wasGeneratedBy, prov:wasAssociatedWith,
+#           prov:wasInformedBy, prov:endedAtTime
+#   xAPI    xapi:timeStamp, xapi:response, xapi:success, xapi:duration
+#
+# Data states every type it relies on outright (for example
+# "a lp:Concept, skos:Concept"), so nothing here needs a reasoner.
+# What data must look like is in shapes.ttl; this file only names things.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xapi: <https://w3id.org/xapi/ontology#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<https://learning-platform.example/ontology> a owl:Ontology ;
+    rdfs:label "Adaptive learning platform ontology" ;
+    owl:versionInfo "0.1.0" .
+
+# --------------------------------------------------------------------------
+# Subject packs: the map and its content (pack-version graphs)
+# --------------------------------------------------------------------------
+
+lp:SubjectPack a owl:Class ;
+    rdfs:label "Subject pack" ;
+    rdfs:subClassOf skos:ConceptScheme ;
+    skos:definition "One subject's map and content, published as numbered versions." .
+
+lp:slug a owl:DatatypeProperty ;
+    rdfs:label "slug" ;
+    rdfs:domain lp:SubjectPack ;
+    rdfs:range xsd:string ;
+    skos:definition "The pack's short name, used in its IRIs and its folder name." .
+
+lp:version a owl:DatatypeProperty ;
+    rdfs:label "version" ;
+    rdfs:domain lp:SubjectPack ;
+    rdfs:range xsd:string ;
+    skos:definition "The version number of the pack that a pack-version graph holds; every item in that graph has this version." .
+
+lp:liveGraph a owl:ObjectProperty ;
+    rdfs:label "live graph" ;
+    rdfs:domain lp:SubjectPack ;
+    skos:definition "The pack-version graph that learners are served from; stated only in the catalog graph." .
+
+lp:Topic a owl:Class ;
+    rdfs:label "Topic" ;
+    rdfs:subClassOf skos:Concept ;
+    skos:definition "A heading that groups concepts on the map; topics nest with skos:broader and are not taught or tested themselves." .
+
+lp:ContentItem a owl:Class ;
+    rdfs:label "Content item" ;
+    rdfs:subClassOf prov:Entity ;
+    skos:definition "Anything a learner may be shown or tested on: a concept, misconception, question or teaching material. Each has a source and a review." .
+
+lp:Concept a owl:Class ;
+    rdfs:label "Concept" ;
+    rdfs:subClassOf skos:Concept, lp:ContentItem ;
+    skos:definition "One thing to learn: a single idea or skill with a label, a definition, a topic and its prerequisites." .
+
+lp:requires a owl:ObjectProperty ;
+    rdfs:label "requires" ;
+    rdfs:domain lp:Concept ;
+    rdfs:range lp:Concept ;
+    skos:definition "The first concept cannot be learned until the second, its prerequisite, is in place. Prerequisites must never form a cycle." .
+
+lp:Misconception a owl:Class ;
+    rdfs:label "Misconception" ;
+    rdfs:subClassOf lp:ContentItem ;
+    skos:definition "A named wrong idea that explains a typical mistake on one concept." .
+
+lp:misconceptionOf a owl:ObjectProperty ;
+    rdfs:label "misconception of" ;
+    rdfs:domain lp:Misconception ;
+    rdfs:range lp:Concept ;
+    skos:definition "The one concept this misconception belongs to." .
+
+lp:Question a owl:Class ;
+    rdfs:label "Question" ;
+    rdfs:subClassOf lp:ContentItem ;
+    skos:definition "A prompt with its correct answer and its tagged wrong answers." .
+
+lp:prompt a owl:DatatypeProperty ;
+    rdfs:label "prompt" ;
+    rdfs:domain lp:Question ;
+    rdfs:range xsd:string ;
+    skos:definition "The text the learner is asked." .
+
+lp:correctAnswer a owl:DatatypeProperty ;
+    rdfs:label "correct answer" ;
+    rdfs:domain lp:Question ;
+    rdfs:range xsd:string ;
+    skos:definition "The correct answer; for an explain question, a model explanation." .
+
+lp:difficulty a owl:DatatypeProperty ;
+    rdfs:label "difficulty" ;
+    rdfs:domain lp:Question ;
+    rdfs:range xsd:integer ;
+    skos:definition "How hard the reviewer judges the question, from 1 (easiest) to 5 (hardest)." .
+
+lp:questionType a owl:ObjectProperty ;
+    rdfs:label "question type" ;
+    rdfs:domain lp:Question ;
+    rdfs:range lp:QuestionType ;
+    skos:definition "What kind of thinking the question asks for: recall, apply, transfer or explain." .
+
+lp:assesses a owl:ObjectProperty ;
+    rdfs:label "assesses" ;
+    rdfs:domain lp:Question ;
+    rdfs:range lp:Concept ;
+    skos:definition "A concept the question tests; a question may test more than one." .
+
+lp:hasWrongAnswer a owl:ObjectProperty ;
+    rdfs:label "has wrong answer" ;
+    rdfs:domain lp:Question ;
+    rdfs:range lp:WrongAnswer ;
+    skos:definition "A wrong answer the question expects some learners to give." .
+
+lp:QuestionType a owl:Class ;
+    rdfs:label "Question type" ;
+    skos:definition "The fixed list of question types." .
+
+lp:Recall a lp:QuestionType ;
+    rdfs:label "Recall" ;
+    skos:definition "The learner brings a fact or rule back from memory." .
+
+lp:Apply a lp:QuestionType ;
+    rdfs:label "Apply" ;
+    skos:definition "The learner uses the concept on a familiar kind of problem." .
+
+lp:Transfer a lp:QuestionType ;
+    rdfs:label "Transfer" ;
+    skos:definition "The learner uses the concept on a kind of problem they have not seen before." .
+
+lp:Explain a lp:QuestionType ;
+    rdfs:label "Explain" ;
+    skos:definition "The learner explains in their own words why something is so." .
+
+lp:WrongAnswer a owl:Class ;
+    rdfs:label "Wrong answer" ;
+    skos:definition "One expected wrong answer to one question, tagged with the misconceptions it reveals." .
+
+lp:answerText a owl:DatatypeProperty ;
+    rdfs:label "answer text" ;
+    rdfs:domain lp:WrongAnswer ;
+    rdfs:range xsd:string ;
+    skos:definition "The wrong answer as a learner would give it." .
+
+lp:reveals a owl:ObjectProperty ;
+    rdfs:label "reveals" ;
+    rdfs:domain lp:WrongAnswer ;
+    rdfs:range lp:Misconception ;
+    skos:definition "A misconception that giving this wrong answer points to; it must belong to a concept the question assesses." .
+
+lp:TeachingMaterial a owl:Class ;
+    rdfs:label "Teaching material" ;
+    rdfs:subClassOf lp:ContentItem ;
+    skos:definition "Content blocks that teach one concept in the way one teaching approach asks for." .
+
+lp:teaches a owl:ObjectProperty ;
+    rdfs:label "teaches" ;
+    rdfs:domain lp:TeachingMaterial ;
+    rdfs:range lp:Concept ;
+    skos:definition "The one concept the material teaches." .
+
+lp:using a owl:ObjectProperty ;
+    rdfs:label "using" ;
+    rdfs:domain lp:TeachingMaterial ;
+    rdfs:range lp:TeachingApproach ;
+    skos:definition "The one teaching approach the material is written for." .
+
+lp:materialType a owl:ObjectProperty ;
+    rdfs:label "material type" ;
+    rdfs:domain lp:TeachingMaterial ;
+    rdfs:range lp:MaterialType ;
+    skos:definition "What kind of material this is, such as a worked example." .
+
+lp:hasBlock a owl:ObjectProperty ;
+    rdfs:label "has block" ;
+    rdfs:domain lp:TeachingMaterial ;
+    rdfs:range lp:ContentBlock ;
+    skos:definition "A content block of the material." .
+
+lp:MaterialType a owl:Class ;
+    rdfs:label "Material type" ;
+    skos:definition "The fixed list of teaching material types." .
+
+lp:WorkedExample a lp:MaterialType ;
+    rdfs:label "Worked example" ;
+    skos:definition "A full solution shown step by step." .
+
+lp:FadedExample a lp:MaterialType ;
+    rdfs:label "Faded example" ;
+    skos:definition "A worked example with some steps removed for the learner to fill in." .
+
+lp:ContrastingCase a lp:MaterialType ;
+    rdfs:label "Contrasting case" ;
+    skos:definition "Two similar problems side by side so the key difference stands out." .
+
+lp:ErroneousExample a lp:MaterialType ;
+    rdfs:label "Erroneous example" ;
+    skos:definition "A worked solution with a planted mistake for the learner to find." .
+
+lp:AnalogySeed a lp:MaterialType ;
+    rdfs:label "Analogy seed" ;
+    skos:definition "A starting point for an analogy that the tutor fits to the learner's interests." .
+
+lp:ContentBlock a owl:Class ;
+    rdfs:label "Content block" ;
+    skos:definition "One ordered piece of a teaching material, shown by the renderer for its kind." .
+
+lp:blockOrder a owl:DatatypeProperty ;
+    rdfs:label "block order" ;
+    rdfs:domain lp:ContentBlock ;
+    rdfs:range xsd:integer ;
+    skos:definition "The block's position in its material, counting from 1." .
+
+lp:blockKind a owl:DatatypeProperty ;
+    rdfs:label "block kind" ;
+    rdfs:domain lp:ContentBlock ;
+    rdfs:range xsd:string ;
+    skos:definition "Which renderer shows the block, for example text or step." .
+
+lp:blockBody a owl:DatatypeProperty ;
+    rdfs:label "block body" ;
+    rdfs:domain lp:ContentBlock ;
+    rdfs:range xsd:string ;
+    skos:definition "The block's content." .
+
+# --------------------------------------------------------------------------
+# Teaching approaches: one setting on each adaptation dimension
+# --------------------------------------------------------------------------
+
+lp:TeachingApproach a owl:Class ;
+    rdfs:label "Teaching approach" ;
+    skos:definition "One way to teach: a setting on every adaptation dimension, which the engine chooses between for each learner." .
+
+lp:startsFrom a owl:ObjectProperty ;
+    rdfs:label "starts from" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range lp:StartingPoint ;
+    skos:definition "Whether teaching starts from an example or from the general rule." .
+
+lp:stepSize a owl:ObjectProperty ;
+    rdfs:label "step size" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range lp:StepSize ;
+    skos:definition "How finely a solution is broken down." .
+
+lp:dialogueStyle a owl:ObjectProperty ;
+    rdfs:label "dialogue style" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range lp:DialogueStyle ;
+    skos:definition "Whether the tutor asks guiding questions or explains outright." .
+
+lp:usesInterestAnalogies a owl:DatatypeProperty ;
+    rdfs:label "uses interest analogies" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range xsd:boolean ;
+    skos:definition "Whether ideas are framed through the learner's own stated interests." .
+
+lp:usesContrastingCases a owl:DatatypeProperty ;
+    rdfs:label "uses contrasting cases" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range xsd:boolean ;
+    skos:definition "Whether similar problems are shown side by side." .
+
+lp:usesErroneousExamples a owl:DatatypeProperty ;
+    rdfs:label "uses erroneous examples" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range xsd:boolean ;
+    skos:definition "Whether the learner is given worked solutions with a planted mistake to find." .
+
+lp:interleavingDose a owl:ObjectProperty ;
+    rdfs:label "interleaving dose" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range lp:InterleavingDose ;
+    skos:definition "How much practice mixes different problem types." .
+
+lp:pacing a owl:ObjectProperty ;
+    rdfs:label "pacing" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range lp:Pacing ;
+    skos:definition "How quickly teaching moves on." .
+
+lp:sessionLength a owl:ObjectProperty ;
+    rdfs:label "session length" ;
+    rdfs:domain lp:TeachingApproach ;
+    rdfs:range lp:SessionLength ;
+    skos:definition "How long one session runs." .
+
+lp:StartingPoint a owl:Class ;
+    rdfs:label "Starting point" ;
+    skos:definition "The fixed list of settings for where teaching starts." .
+
+lp:ConcreteFirst a lp:StartingPoint ;
+    rdfs:label "Concrete first" ;
+    skos:definition "Start from an example, then draw out the rule." .
+
+lp:AbstractFirst a lp:StartingPoint ;
+    rdfs:label "Abstract first" ;
+    skos:definition "Start from the general rule, then show examples." .
+
+lp:StepSize a owl:Class ;
+    rdfs:label "Step size" ;
+    skos:definition "The fixed list of settings for how finely a solution is broken down." .
+
+lp:SmallSteps a lp:StepSize ;
+    rdfs:label "Small steps" ;
+    skos:definition "Every step is shown." .
+
+lp:MediumSteps a lp:StepSize ;
+    rdfs:label "Medium steps" ;
+    skos:definition "Routine steps are combined." .
+
+lp:LargeSteps a lp:StepSize ;
+    rdfs:label "Large steps" ;
+    skos:definition "Only the key steps are shown." .
+
+lp:DialogueStyle a owl:Class ;
+    rdfs:label "Dialogue style" ;
+    skos:definition "The fixed list of settings for how the tutor talks." .
+
+lp:Socratic a lp:DialogueStyle ;
+    rdfs:label "Socratic" ;
+    skos:definition "The tutor asks guiding questions so the learner does the thinking." .
+
+lp:Direct a lp:DialogueStyle ;
+    rdfs:label "Direct" ;
+    skos:definition "The tutor explains outright." .
+
+lp:InterleavingDose a owl:Class ;
+    rdfs:label "Interleaving dose" ;
+    skos:definition "The fixed list of settings for how much practice is mixed." .
+
+lp:NoInterleaving a lp:InterleavingDose ;
+    rdfs:label "No interleaving" ;
+    skos:definition "Practice stays on one problem type." .
+
+lp:LightInterleaving a lp:InterleavingDose ;
+    rdfs:label "Light interleaving" ;
+    skos:definition "A few other problem types are mixed in." .
+
+lp:HeavyInterleaving a lp:InterleavingDose ;
+    rdfs:label "Heavy interleaving" ;
+    skos:definition "Problem types are mixed throughout." .
+
+lp:Pacing a owl:Class ;
+    rdfs:label "Pacing" ;
+    skos:definition "The fixed list of settings for how quickly teaching moves on." .
+
+lp:SlowPace a lp:Pacing ;
+    rdfs:label "Slow pace" ;
+    skos:definition "More time and practice on each idea before moving on." .
+
+lp:SteadyPace a lp:Pacing ;
+    rdfs:label "Steady pace" ;
+    skos:definition "A middle pace." .
+
+lp:FastPace a lp:Pacing ;
+    rdfs:label "Fast pace" ;
+    skos:definition "Moves on as soon as an idea is shown to be understood." .
+
+lp:SessionLength a owl:Class ;
+    rdfs:label "Session length" ;
+    skos:definition "The fixed list of settings for how long a session runs." .
+
+lp:ShortSession a lp:SessionLength ;
+    rdfs:label "Short session" ;
+    skos:definition "A short session." .
+
+lp:MediumSession a lp:SessionLength ;
+    rdfs:label "Medium session" ;
+    skos:definition "A session of middling length." .
+
+lp:LongSession a lp:SessionLength ;
+    rdfs:label "Long session" ;
+    skos:definition "A long session." .
+
+# --------------------------------------------------------------------------
+# Provenance: where content came from and who reviewed it
+# --------------------------------------------------------------------------
+
+lp:Source a owl:Class ;
+    rdfs:label "Source" ;
+    rdfs:subClassOf prov:Entity ;
+    skos:definition "The passage of a textbook, specification or paper that a content item came from." .
+
+lp:citation a owl:DatatypeProperty ;
+    rdfs:label "citation" ;
+    rdfs:domain lp:Source ;
+    rdfs:range xsd:string ;
+    skos:definition "The full reference to the work." .
+
+lp:licence a owl:DatatypeProperty ;
+    rdfs:label "licence" ;
+    rdfs:domain lp:Source ;
+    rdfs:range xsd:string ;
+    skos:definition "The licence or right under which we use the work." .
+
+lp:passage a owl:DatatypeProperty ;
+    rdfs:label "passage" ;
+    rdfs:domain lp:Source ;
+    rdfs:range xsd:string ;
+    skos:definition "The passage used: a quotation, or where to find it in the work." .
+
+lp:DraftingActivity a owl:Class ;
+    rdfs:label "Drafting activity" ;
+    rdfs:subClassOf prov:Activity ;
+    skos:definition "One run in which a person or a model drafted proposed content." .
+
+lp:ReviewActivity a owl:Class ;
+    rdfs:label "Review activity" ;
+    rdfs:subClassOf prov:Activity ;
+    skos:definition "One reviewer's decision on proposed content, with the time it was made." .
+
+lp:decision a owl:ObjectProperty ;
+    rdfs:label "decision" ;
+    rdfs:domain lp:ReviewActivity ;
+    rdfs:range lp:ReviewDecision ;
+    skos:definition "What the reviewer decided: accepted, edited or rejected." .
+
+lp:ReviewDecision a owl:Class ;
+    rdfs:label "Review decision" ;
+    skos:definition "The fixed list of review decisions." .
+
+lp:Accepted a lp:ReviewDecision ;
+    rdfs:label "Accepted" ;
+    skos:definition "The reviewer accepted the item as drafted." .
+
+lp:Edited a lp:ReviewDecision ;
+    rdfs:label "Edited" ;
+    skos:definition "The reviewer changed the item and accepted the result." .
+
+lp:Rejected a lp:ReviewDecision ;
+    rdfs:label "Rejected" ;
+    skos:definition "The reviewer rejected the item; it must not be published." .
+
+# --------------------------------------------------------------------------
+# Learners: one named graph each
+# --------------------------------------------------------------------------
+
+lp:Learner a owl:Class ;
+    rdfs:label "Learner" ;
+    rdfs:subClassOf prov:Agent ;
+    skos:definition "A person using the platform, known only by a pseudonymous id." .
+
+lp:pseudonymousId a owl:DatatypeProperty ;
+    rdfs:label "pseudonymous id" ;
+    rdfs:domain lp:Learner ;
+    rdfs:range xsd:string ;
+    skos:definition "The made-up id that stands for the learner; never a name or an email address." .
+
+lp:ageBand a owl:ObjectProperty ;
+    rdfs:label "age band" ;
+    rdfs:domain lp:Learner ;
+    rdfs:range lp:AgeBand ;
+    skos:definition "The learner's age band; a date of birth is never stored." .
+
+lp:statedInterest a owl:DatatypeProperty ;
+    rdfs:label "stated interest" ;
+    rdfs:domain lp:Learner ;
+    rdfs:range xsd:string ;
+    skos:definition "An interest the learner has told us about, used for analogies." .
+
+lp:accommodation a owl:ObjectProperty ;
+    rdfs:label "accommodation" ;
+    rdfs:domain lp:Learner ;
+    rdfs:range lp:Accommodation ;
+    skos:definition "An adjustment the learner, a parent or a teacher has asked for." .
+
+lp:AgeBand a owl:Class ;
+    rdfs:label "Age band" ;
+    skos:definition "The fixed list of age bands; the platform is for learners aged 13 and over." .
+
+lp:Age13to15 a lp:AgeBand ;
+    rdfs:label "13 to 15" ;
+    skos:definition "Aged 13 to 15." .
+
+lp:Age16to17 a lp:AgeBand ;
+    rdfs:label "16 to 17" ;
+    skos:definition "Aged 16 or 17." .
+
+lp:Age18Plus a lp:AgeBand ;
+    rdfs:label "18 and over" ;
+    skos:definition "Aged 18 or over." .
+
+lp:Accommodation a owl:Class ;
+    rdfs:label "Accommodation" ;
+    skos:definition "One adjustment to how the platform teaches a learner, recording who asked for it. It names what to change, never a diagnosis." .
+
+lp:accommodationType a owl:ObjectProperty ;
+    rdfs:label "accommodation type" ;
+    rdfs:domain lp:Accommodation ;
+    rdfs:range lp:AccommodationType ;
+    skos:definition "The adjustment asked for." .
+
+lp:setBy a owl:ObjectProperty ;
+    rdfs:label "set by" ;
+    rdfs:domain lp:Accommodation ;
+    rdfs:range lp:AccommodationSetter ;
+    skos:definition "Who asked for the adjustment: the learner, a parent or a teacher. The engine never sets one." .
+
+lp:setAt a owl:DatatypeProperty ;
+    rdfs:label "set at" ;
+    rdfs:domain lp:Accommodation ;
+    rdfs:range xsd:dateTime ;
+    skos:definition "When the adjustment was asked for." .
+
+lp:AccommodationType a owl:Class ;
+    rdfs:label "Accommodation type" ;
+    skos:definition "The fixed list of adjustments a learner can have." .
+
+lp:ShorterSessions a lp:AccommodationType ;
+    rdfs:label "Shorter sessions" ;
+    skos:definition "Keep sessions short." .
+
+lp:FrequentBreaks a lp:AccommodationType ;
+    rdfs:label "Frequent breaks" ;
+    skos:definition "Offer breaks often." .
+
+lp:ExtraTime a lp:AccommodationType ;
+    rdfs:label "Extra time" ;
+    skos:definition "Allow more time on questions." .
+
+lp:ReducedTextDensity a lp:AccommodationType ;
+    rdfs:label "Reduced text density" ;
+    skos:definition "Show less text at once, with more space." .
+
+lp:ReadAloud a lp:AccommodationType ;
+    rdfs:label "Read aloud" ;
+    skos:definition "Offer text read aloud." .
+
+lp:LowDistractionLayout a lp:AccommodationType ;
+    rdfs:label "Low distraction layout" ;
+    skos:definition "Use a plain layout with no movement." .
+
+lp:AccommodationSetter a owl:Class ;
+    rdfs:label "Accommodation setter" ;
+    skos:definition "The fixed list of who may set an accommodation." .
+
+lp:SetByLearner a lp:AccommodationSetter ;
+    rdfs:label "Set by the learner" ;
+    skos:definition "The learner asked for it." .
+
+lp:SetByParent a lp:AccommodationSetter ;
+    rdfs:label "Set by a parent" ;
+    skos:definition "A parent or guardian asked for it." .
+
+lp:SetByTeacher a lp:AccommodationSetter ;
+    rdfs:label "Set by a teacher" ;
+    skos:definition "A teacher asked for it." .
+
+lp:forLearner a owl:ObjectProperty ;
+    rdfs:label "for learner" ;
+    rdfs:range lp:Learner ;
+    skos:definition "The learner that an estimate, memory state, decision or correction belongs to." .
+
+lp:forConcept a owl:ObjectProperty ;
+    rdfs:label "for concept" ;
+    rdfs:range lp:Concept ;
+    skos:definition "The concept that an estimate, memory state, decision or correction is about." .
+
+lp:Attempt a owl:Class ;
+    rdfs:label "Attempt" ;
+    rdfs:subClassOf xapi:Statement ;
+    skos:definition "One answer by a learner to a question, shaped as an xAPI statement: actor (by), verb (answered), object (about), result and time." .
+
+lp:Attempt lp:xapiVerb <http://adlnet.gov/expapi/verbs/answered> .
+
+lp:xapiVerb a owl:AnnotationProperty ;
+    rdfs:label "xAPI verb" ;
+    skos:definition "The xAPI verb every member of a class carries when it is exported as an xAPI statement." .
+
+lp:about a owl:ObjectProperty ;
+    rdfs:label "about" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range lp:Question ;
+    skos:definition "The question that was answered (the xAPI object)." .
+
+lp:by a owl:ObjectProperty ;
+    rdfs:label "by" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range lp:Learner ;
+    skos:definition "The learner who answered (the xAPI actor)." .
+
+lp:during a owl:ObjectProperty ;
+    rdfs:label "during" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range lp:Decision ;
+    skos:definition "The teaching decision that was in force when the question was answered; absent for diagnostic questions." .
+
+lp:confidence a owl:DatatypeProperty ;
+    rdfs:label "confidence" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range xsd:decimal ;
+    skos:definition "How sure the learner said they were, from 0 (a guess) to 1 (certain)." .
+
+lp:hintsUsed a owl:DatatypeProperty ;
+    rdfs:label "hints used" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range xsd:integer ;
+    skos:definition "How many hints the learner took before answering." .
+
+lp:explanationScore a owl:DatatypeProperty ;
+    rdfs:label "explanation score" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range xsd:decimal ;
+    skos:definition "The tutor's grade for the learner's self-explanation, from 0 to 1." .
+
+lp:errorType a owl:ObjectProperty ;
+    rdfs:label "error type" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range lp:ErrorType ;
+    skos:definition "What kind of mistake a wrong answer was." .
+
+lp:showedMisconception a owl:ObjectProperty ;
+    rdfs:label "showed misconception" ;
+    rdfs:domain lp:Attempt ;
+    rdfs:range lp:Misconception ;
+    skos:definition "A misconception the wrong answer revealed, from the fixed list for the concept." .
+
+lp:ErrorType a owl:Class ;
+    rdfs:label "Error type" ;
+    skos:definition "The fixed list of kinds of mistake." .
+
+lp:ConceptualError a lp:ErrorType ;
+    rdfs:label "Conceptual error" ;
+    skos:definition "The mistake came from a wrong idea about the concept." .
+
+lp:Slip a lp:ErrorType ;
+    rdfs:label "Slip" ;
+    skos:definition "The method was right but a careless error crept in." .
+
+lp:Unclassified a lp:ErrorType ;
+    rdfs:label "Unclassified" ;
+    skos:definition "The mistake could not be put down to a misconception or a slip." .
+
+lp:MasteryEstimate a owl:Class ;
+    rdfs:label "Mastery estimate" ;
+    skos:definition "The engine's current belief that a learner knows one concept, with when it was made and the evidence for it." .
+
+lp:probability a owl:DatatypeProperty ;
+    rdfs:label "probability" ;
+    rdfs:domain lp:MasteryEstimate ;
+    rdfs:range xsd:decimal ;
+    skos:definition "The Bayesian Knowledge Tracing probability, from 0 to 1, that the learner knows the concept." .
+
+lp:canExplain a owl:DatatypeProperty ;
+    rdfs:label "can explain" ;
+    rdfs:domain lp:MasteryEstimate ;
+    rdfs:range xsd:boolean ;
+    skos:definition "Whether the learner has explained the concept in their own words." .
+
+lp:canApply a owl:DatatypeProperty ;
+    rdfs:label "can apply" ;
+    rdfs:domain lp:MasteryEstimate ;
+    rdfs:range xsd:boolean ;
+    skos:definition "Whether the learner has applied the concept to a new kind of problem." .
+
+lp:canRetain a owl:DatatypeProperty ;
+    rdfs:label "can retain" ;
+    rdfs:domain lp:MasteryEstimate ;
+    rdfs:range xsd:boolean ;
+    skos:definition "Whether the learner was still correct on a spaced review. A concept is mastered only when all three are true." .
+
+lp:estimatedAt a owl:DatatypeProperty ;
+    rdfs:label "estimated at" ;
+    rdfs:domain lp:MasteryEstimate ;
+    rdfs:range xsd:dateTime ;
+    skos:definition "When the estimate was last updated." .
+
+lp:evidence a owl:ObjectProperty ;
+    rdfs:label "evidence" ;
+    rdfs:domain lp:MasteryEstimate ;
+    skos:definition "An attempt or profile correction the estimate rests on." .
+
+lp:MemoryState a owl:Class ;
+    rdfs:label "Memory state" ;
+    skos:definition "How well a learner's memory of one concept is holding, in the terms of the FSRS scheduler." .
+
+lp:stability a owl:DatatypeProperty ;
+    rdfs:label "stability" ;
+    rdfs:domain lp:MemoryState ;
+    rdfs:range xsd:decimal ;
+    skos:definition "FSRS stability: the number of days over which the memory stays likely to be recalled." .
+
+lp:memoryDifficulty a owl:DatatypeProperty ;
+    rdfs:label "memory difficulty" ;
+    rdfs:domain lp:MemoryState ;
+    rdfs:range xsd:decimal ;
+    skos:definition "FSRS difficulty: how hard this concept is for this learner to keep, from 1 to 10." .
+
+lp:lastReviewedAt a owl:DatatypeProperty ;
+    rdfs:label "last reviewed at" ;
+    rdfs:domain lp:MemoryState ;
+    rdfs:range xsd:dateTime ;
+    skos:definition "When the learner last reviewed the concept." .
+
+lp:nextReviewAt a owl:DatatypeProperty ;
+    rdfs:label "next review at" ;
+    rdfs:domain lp:MemoryState ;
+    rdfs:range xsd:dateTime ;
+    skos:definition "When the next review is due." .
+
+lp:Decision a owl:Class ;
+    rdfs:label "Decision" ;
+    rdfs:subClassOf prov:Activity ;
+    skos:definition "One choice by the engine of how to teach a learner a concept, with its reason." .
+
+lp:chosenApproach a owl:ObjectProperty ;
+    rdfs:label "chosen approach" ;
+    rdfs:domain lp:Decision ;
+    rdfs:range lp:TeachingApproach ;
+    skos:definition "The teaching approach the engine chose." .
+
+lp:alternative a owl:ObjectProperty ;
+    rdfs:label "alternative" ;
+    rdfs:domain lp:Decision ;
+    rdfs:range lp:TeachingApproach ;
+    skos:definition "A teaching approach the engine considered and did not choose." .
+
+lp:why a owl:DatatypeProperty ;
+    rdfs:label "why" ;
+    rdfs:domain lp:Decision ;
+    rdfs:range xsd:string ;
+    skos:definition "The plain-English reason for the choice, shown to the learner." .
+
+lp:reward a owl:DatatypeProperty ;
+    rdfs:label "reward" ;
+    rdfs:domain lp:Decision ;
+    rdfs:range xsd:decimal ;
+    skos:definition "How well the choice turned out for lasting learning, filled in once the later review and transfer results are known." .
+
+lp:ProfileCorrection a owl:Class ;
+    rdfs:label "Profile correction" ;
+    skos:definition "Something the learner told us to put their profile right; the engine must respect it as evidence." .
+
+lp:correctionKind a owl:ObjectProperty ;
+    rdfs:label "correction kind" ;
+    rdfs:domain lp:ProfileCorrection ;
+    rdfs:range lp:CorrectionKind ;
+    skos:definition "What sort of correction this is." .
+
+lp:statement a owl:DatatypeProperty ;
+    rdfs:label "statement" ;
+    rdfs:domain lp:ProfileCorrection ;
+    rdfs:range xsd:string ;
+    skos:definition "The correction in the learner's own words." .
+
+lp:correctedAt a owl:DatatypeProperty ;
+    rdfs:label "corrected at" ;
+    rdfs:domain lp:ProfileCorrection ;
+    rdfs:range xsd:dateTime ;
+    skos:definition "When the learner made the correction." .
+
+lp:CorrectionKind a owl:Class ;
+    rdfs:label "Correction kind" ;
+    skos:definition "The fixed list of kinds of profile correction." .
+
+lp:KnowsThis a lp:CorrectionKind ;
+    rdfs:label "Knows this" ;
+    skos:definition "The learner says they already know a concept." .
+
+lp:DoesNotKnowThis a lp:CorrectionKind ;
+    rdfs:label "Does not know this" ;
+    skos:definition "The learner says they do not know a concept the engine thought they did." .
+
+lp:PreferenceChange a lp:CorrectionKind ;
+    rdfs:label "Preference change" ;
+    skos:definition "The learner corrects a preference, for example which analogies they like." .

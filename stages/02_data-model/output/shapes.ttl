@@ -1,0 +1,439 @@
+# What data must look like (SHACL), for pack graphs, the proposed-content
+# graph and learner graphs. ontology.ttl names the terms; this file says which
+# fields each kind of thing must and may have.
+#
+# Every shape is closed: a field the shape does not list is refused. That is
+# what keeps a learner graph to the fields privacy.md allows, and it turns a
+# misspelt relation in drafted content into an error instead of a silent gap.
+#
+# Rules that need to look across several nodes (cycles, orphans, untagged
+# questions, mis-tagged wrong answers, unreviewed content, stray nodes) are
+# SPARQL checks in queries/.
+#
+# Validate one named graph at a time, with no inference.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix lps:  <https://learning-platform.example/shapes#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xapi: <https://w3id.org/xapi/ontology#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# --------------------------------------------------------------------------
+# Fields shared by several shapes
+# --------------------------------------------------------------------------
+
+lps:label a sh:PropertyShape ;
+    sh:path skos:prefLabel ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:datatype xsd:string ; sh:minLength 1 .
+
+lps:definition a sh:PropertyShape ;
+    sh:path skos:definition ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:datatype xsd:string ; sh:minLength 1 .
+
+lps:inPack a sh:PropertyShape ;
+    sh:path skos:inScheme ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:class lp:SubjectPack .
+
+# Every content item cites at least one source ...
+lps:derivedFromSource a sh:PropertyShape ;
+    sh:path prov:wasDerivedFrom ;
+    sh:minCount 1 ;
+    sh:class lp:Source .
+
+# ... and was produced by exactly one drafting or review activity.
+lps:generatedByActivity a sh:PropertyShape ;
+    sh:path prov:wasGeneratedBy ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:or ( [ sh:class lp:DraftingActivity ] [ sh:class lp:ReviewActivity ] ) .
+
+lps:endedAt a sh:PropertyShape ;
+    sh:path prov:endedAtTime ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:datatype xsd:dateTime .
+
+lps:associatedAgent a sh:PropertyShape ;
+    sh:path prov:wasAssociatedWith ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI .
+
+lps:forLearner a sh:PropertyShape ;
+    sh:path lp:forLearner ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:class lp:Learner .
+
+# A concept lives in a pack graph, so from inside a learner graph only its
+# IRI can be checked.
+lps:forOneConcept a sh:PropertyShape ;
+    sh:path lp:forConcept ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:nodeKind sh:IRI .
+
+# --------------------------------------------------------------------------
+# Subject packs
+# --------------------------------------------------------------------------
+
+lps:SubjectPackShape a sh:NodeShape ;
+    sh:targetClass lp:SubjectPack ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:label ;
+    sh:property [ sh:path lp:slug ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "^[a-z0-9]+(-[a-z0-9]+)*$" ] ;
+    sh:property [ sh:path lp:version ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "^[0-9]+\\.[0-9]+\\.[0-9]+$" ] .
+
+lps:TopicShape a sh:NodeShape ;
+    sh:targetClass lp:Topic ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:label ;
+    sh:property lps:inPack ;
+    sh:property [ sh:path skos:broader ;
+        sh:maxCount 1 ;
+        sh:class lp:Topic ] .
+
+lps:ConceptShape a sh:NodeShape ;
+    sh:targetClass lp:Concept ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:label ;
+    sh:property lps:definition ;
+    sh:property lps:inPack ;
+    sh:property [ sh:path skos:broader ;
+        sh:minCount 1 ;
+        sh:class lp:Topic ] ;
+    sh:property [ sh:path lp:requires ;
+        sh:class lp:Concept ] ;
+    sh:property lps:derivedFromSource ;
+    sh:property lps:generatedByActivity .
+
+lps:MisconceptionShape a sh:NodeShape ;
+    sh:targetClass lp:Misconception ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:label ;
+    sh:property lps:definition ;
+    sh:property [ sh:path lp:misconceptionOf ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class lp:Concept ] ;
+    sh:property lps:derivedFromSource ;
+    sh:property lps:generatedByActivity .
+
+lps:QuestionShape a sh:NodeShape ;
+    sh:targetClass lp:Question ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:prompt ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path lp:correctAnswer ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path lp:difficulty ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 5 ] ;
+    sh:property [ sh:path lp:questionType ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:Recall lp:Apply lp:Transfer lp:Explain ) ] ;
+    sh:property [ sh:path lp:assesses ;
+        sh:minCount 1 ;
+        sh:class lp:Concept ] ;
+    # Whether the wrong answers are there and tagged is a graph check:
+    # queries/pack-checks/untagged-questions.rq
+    sh:property [ sh:path lp:hasWrongAnswer ;
+        sh:class lp:WrongAnswer ] ;
+    sh:property lps:derivedFromSource ;
+    sh:property lps:generatedByActivity .
+
+lps:WrongAnswerShape a sh:NodeShape ;
+    sh:targetClass lp:WrongAnswer ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:answerText ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path lp:reveals ;
+        sh:class lp:Misconception ] ;
+    # A wrong answer belongs to exactly one question.
+    sh:property [ sh:path [ sh:inversePath lp:hasWrongAnswer ] ;
+        sh:minCount 1 ; sh:maxCount 1 ] .
+
+lps:TeachingMaterialShape a sh:NodeShape ;
+    sh:targetClass lp:TeachingMaterial ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:teaches ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class lp:Concept ] ;
+    sh:property [ sh:path lp:using ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class lp:TeachingApproach ] ;
+    sh:property [ sh:path lp:materialType ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:WorkedExample lp:FadedExample lp:ContrastingCase
+                lp:ErroneousExample lp:AnalogySeed ) ] ;
+    sh:property [ sh:path lp:hasBlock ;
+        sh:minCount 1 ;
+        sh:class lp:ContentBlock ] ;
+    sh:property lps:derivedFromSource ;
+    sh:property lps:generatedByActivity .
+
+lps:ContentBlockShape a sh:NodeShape ;
+    sh:targetClass lp:ContentBlock ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:blockOrder ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:integer ; sh:minInclusive 1 ] ;
+    sh:property [ sh:path lp:blockKind ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9-]*$" ] ;
+    sh:property [ sh:path lp:blockBody ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    # A block belongs to exactly one material.
+    sh:property [ sh:path [ sh:inversePath lp:hasBlock ] ;
+        sh:minCount 1 ; sh:maxCount 1 ] .
+
+# --------------------------------------------------------------------------
+# Teaching approaches: exactly one setting on every dimension
+# --------------------------------------------------------------------------
+
+lps:TeachingApproachShape a sh:NodeShape ;
+    sh:targetClass lp:TeachingApproach ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:label ;
+    sh:property [ sh:path lp:startsFrom ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:ConcreteFirst lp:AbstractFirst ) ] ;
+    sh:property [ sh:path lp:stepSize ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:SmallSteps lp:MediumSteps lp:LargeSteps ) ] ;
+    sh:property [ sh:path lp:dialogueStyle ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:Socratic lp:Direct ) ] ;
+    sh:property [ sh:path lp:usesInterestAnalogies ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path lp:usesContrastingCases ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path lp:usesErroneousExamples ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path lp:interleavingDose ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:NoInterleaving lp:LightInterleaving lp:HeavyInterleaving ) ] ;
+    sh:property [ sh:path lp:pacing ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:SlowPace lp:SteadyPace lp:FastPace ) ] ;
+    sh:property [ sh:path lp:sessionLength ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:ShortSession lp:MediumSession lp:LongSession ) ] .
+
+# --------------------------------------------------------------------------
+# Provenance
+# --------------------------------------------------------------------------
+
+lps:SourceShape a sh:NodeShape ;
+    sh:targetClass lp:Source ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:citation ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path lp:licence ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path lp:passage ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] .
+
+lps:DraftingActivityShape a sh:NodeShape ;
+    sh:targetClass lp:DraftingActivity ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:associatedAgent ;
+    sh:property lps:endedAt .
+
+lps:ReviewActivityShape a sh:NodeShape ;
+    sh:targetClass lp:ReviewActivity ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:associatedAgent ;
+    sh:property lps:endedAt ;
+    sh:property [ sh:path lp:decision ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:Accepted lp:Edited lp:Rejected ) ] ;
+    # The drafting run whose output was reviewed.
+    sh:property [ sh:path prov:wasInformedBy ;
+        sh:class lp:DraftingActivity ] .
+
+# Whoever drafted or reviewed is named by a label and nothing more.
+lps:AgentShape a sh:NodeShape ;
+    sh:targetObjectsOf prov:wasAssociatedWith ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path rdfs:label ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] .
+
+# --------------------------------------------------------------------------
+# Learner graphs: only the fields privacy.md allows
+# --------------------------------------------------------------------------
+
+lps:LearnerShape a sh:NodeShape ;
+    sh:targetClass lp:Learner ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:pseudonymousId ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "^l-[a-z0-9]{8,32}$" ] ;
+    sh:property [ sh:path lp:ageBand ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:Age13to15 lp:Age16to17 lp:Age18Plus ) ] ;
+    sh:property [ sh:path lp:statedInterest ;
+        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 60 ] ;
+    sh:property [ sh:path lp:accommodation ;
+        sh:class lp:Accommodation ] .
+
+lps:AccommodationShape a sh:NodeShape ;
+    sh:targetClass lp:Accommodation ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:accommodationType ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:ShorterSessions lp:FrequentBreaks lp:ExtraTime
+                lp:ReducedTextDensity lp:ReadAloud lp:LowDistractionLayout ) ] ;
+    # Never inferred: there is no value for "set by the engine".
+    sh:property [ sh:path lp:setBy ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:SetByLearner lp:SetByParent lp:SetByTeacher ) ] ;
+    sh:property [ sh:path lp:setAt ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ] ;
+    # An accommodation belongs to exactly one learner.
+    sh:property [ sh:path [ sh:inversePath lp:accommodation ] ;
+        sh:minCount 1 ; sh:maxCount 1 ] .
+
+lps:AttemptShape a sh:NodeShape ;
+    sh:targetClass lp:Attempt ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path lp:by ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class lp:Learner ] ;
+    # The question lives in a pack graph, so only its IRI can be checked here.
+    sh:property [ sh:path lp:about ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:nodeKind sh:IRI ] ;
+    # Absent for a diagnostic question.
+    sh:property [ sh:path lp:during ;
+        sh:maxCount 1 ;
+        sh:class lp:Decision ] ;
+    sh:property [ sh:path xapi:timeStamp ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path xapi:response ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ] ;
+    sh:property [ sh:path xapi:success ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path xapi:duration ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:duration ] ;
+    sh:property [ sh:path lp:confidence ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
+    sh:property [ sh:path lp:hintsUsed ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+    sh:property [ sh:path lp:explanationScore ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
+    sh:property [ sh:path lp:errorType ;
+        sh:maxCount 1 ;
+        sh:in ( lp:ConceptualError lp:Slip lp:Unclassified ) ] ;
+    sh:property [ sh:path lp:showedMisconception ;
+        sh:nodeKind sh:IRI ] ;
+    # A right answer has no error; a wrong answer says what kind of error it was.
+    sh:or (
+        [ sh:property [ sh:path xapi:success ; sh:hasValue true ] ;
+          sh:property [ sh:path lp:errorType ; sh:maxCount 0 ] ;
+          sh:property [ sh:path lp:showedMisconception ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path xapi:success ; sh:hasValue false ] ;
+          sh:property [ sh:path lp:errorType ; sh:minCount 1 ] ]
+    ) .
+
+lps:MasteryEstimateShape a sh:NodeShape ;
+    sh:targetClass lp:MasteryEstimate ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:forLearner ;
+    sh:property lps:forOneConcept ;
+    sh:property [ sh:path lp:probability ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
+    sh:property [ sh:path lp:canExplain ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path lp:canApply ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path lp:canRetain ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path lp:estimatedAt ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path lp:evidence ;
+        sh:or ( [ sh:class lp:Attempt ] [ sh:class lp:ProfileCorrection ] ) ] .
+
+lps:MemoryStateShape a sh:NodeShape ;
+    sh:targetClass lp:MemoryState ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:forLearner ;
+    sh:property lps:forOneConcept ;
+    sh:property [ sh:path lp:stability ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:decimal ; sh:minExclusive 0 ] ;
+    sh:property [ sh:path lp:memoryDifficulty ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:decimal ; sh:minInclusive 1 ; sh:maxInclusive 10 ] ;
+    sh:property [ sh:path lp:lastReviewedAt ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path lp:nextReviewAt ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ] .
+
+lps:DecisionShape a sh:NodeShape ;
+    sh:targetClass lp:Decision ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:forLearner ;
+    sh:property lps:forOneConcept ;
+    sh:property lps:endedAt ;
+    sh:property [ sh:path lp:chosenApproach ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path lp:alternative ;
+        sh:nodeKind sh:IRI ] ;
+    # Every decision stores its plain-English reason.
+    sh:property [ sh:path lp:why ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ] ;
+    # Filled in later, when the delayed results are known.
+    sh:property [ sh:path lp:reward ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ] .
+
+lps:ProfileCorrectionShape a sh:NodeShape ;
+    sh:targetClass lp:ProfileCorrection ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:forLearner ;
+    sh:property [ sh:path lp:forConcept ;
+        sh:maxCount 1 ;
+        sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path lp:correctionKind ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lp:KnowsThis lp:DoesNotKnowThis lp:PreferenceChange ) ] ;
+    sh:property [ sh:path lp:statement ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 500 ] ;
+    sh:property [ sh:path lp:correctedAt ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ] .

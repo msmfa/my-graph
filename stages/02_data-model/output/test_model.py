@@ -22,12 +22,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal as Kind
+from typing import cast
 
 import pytest
-from pyshacl import validate
+from pyshacl import validate  # pyright: ignore[reportUnknownVariableType]
 from rdflib import Dataset, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import OWL, PROV, RDF, RDFS, SH, SKOS
 from rdflib.query import ResultRow
@@ -42,6 +44,7 @@ LP = Namespace(BASE + "ontology#")
 XAPI = Namespace("https://w3id.org/xapi/ontology#")
 FOAF = Namespace("http://xmlns.com/foaf/0.1/")
 SCHEMA = Namespace("https://schema.org/")
+XSD_NS = Namespace("http://www.w3.org/2001/XMLSchema#")
 
 PACK = BASE + "pack/fixture-differentiation/"
 LEARNER_ID = "l-7f3k9q2m"
@@ -91,6 +94,12 @@ def load_turtle(name: str) -> Graph:
     return graph
 
 
+def instances(graph: Graph, kind: Node) -> list[URIRef]:
+    """The named nodes of one class, in a fixed order."""
+    found = {node for node in graph.subjects(RDF.type, kind) if isinstance(node, URIRef)}
+    return sorted(found, key=str)
+
+
 def rows(graph: Graph, query: Path) -> list[ResultRow]:
     result = graph.query(query.read_text(encoding="utf-8"))
     return [row for row in result if isinstance(row, ResultRow)]
@@ -110,22 +119,42 @@ class Finding:
     detail: str = ""
 
 
-def shacl_findings(data: Graph) -> set[Finding]:
-    conforms, report, _text = validate(
-        data,
-        shacl_graph=load_turtle("shapes.ttl"),
-        inference="none",
-        advanced=False,
+@dataclass(frozen=True, order=True)
+class ShapeResult:
+    """One SHACL validation result: the node, the field, and the rule it broke."""
+
+    node: str
+    where: str
+    rule: str
+
+
+def shacl_results(data: Graph) -> set[ShapeResult]:
+    outcome = cast(
+        "tuple[bool, object, str]",
+        validate(
+            data,
+            shacl_graph=load_turtle("shapes.ttl"),
+            inference="none",
+            advanced=False,
+        ),
     )
+    conforms, report = outcome[0], outcome[1]
     assert isinstance(report, Graph)
-    found: set[Finding] = set()
+    found: set[ShapeResult] = set()
     for result in report.subjects(RDF.type, SH.ValidationResult):
         focus = report.value(result, SH.focusNode)
         path = report.value(result, SH.resultPath)
         component = report.value(result, SH.sourceConstraintComponent)
-        found.add(Finding(SHAPES, str(focus), str(path if path is not None else component)))
+        # A path that is not a plain property (an inverse path) has no name to
+        # report, so the kind of constraint stands in for it.
+        where = path if isinstance(path, URIRef) else component
+        found.add(ShapeResult(str(focus), str(where), str(component)))
     assert conforms == (not found)
     return found
+
+
+def shacl_findings(data: Graph) -> set[Finding]:
+    return {Finding(SHAPES, result.node, result.where) for result in shacl_results(data)}
 
 
 def query_findings(data: Graph, folder: str) -> set[Finding]:
@@ -236,6 +265,21 @@ PACK_CASES: dict[str, set[Finding]] = {
     "material-without-blocks": {
         pack_shape("material/empty", LP.hasBlock),
     },
+    "wrong-answer-without-question": {
+        pack_shape("question/nobody/wrong/1", SH.MinCountConstraintComponent),
+    },
+    "duplicate-block-order": {
+        Finding("duplicate-block-order", PACK + "material/power-rule-worked-example/block/3"),
+        Finding("duplicate-block-order", PACK + "material/power-rule-worked-example/block/4"),
+    },
+    "topic-cycle": {
+        Finding("topic-cycles", PACK + "topic/differentiation"),
+        Finding("topic-cycles", PACK + "topic/finding-derivatives"),
+    },
+    "two-packs-in-one-graph": {
+        Finding("several-packs", BASE + "pack/fixture-differentiation"),
+        Finding("several-packs", BASE + "pack/another-pack"),
+    },
     "learner-data-in-pack-graph": {
         Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z"),
         Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z/attempt/1"),
@@ -316,7 +360,7 @@ class MapRow:
     mastery: Decimal | None
     mastered: bool
     ready: bool
-    next_review: str | None = None
+    next_review: datetime | None = None
 
 
 def learner_map(ds: Dataset) -> dict[str, MapRow]:
@@ -326,16 +370,22 @@ def learner_map(ds: Dataset) -> dict[str, MapRow]:
         concept = str(row["concept"]).removeprefix(PACK + "concept/")
         assert concept not in result, f"{concept} appears twice in the map"
         assert isinstance(row["label"], Literal)
-        mastery = row["mastery"]
-        mastered = row["mastered"]
-        ready = row["ready"]
-        next_review = row["nextReviewAt"]
+        mastery = row.get("mastery")
+        mastered = row.get("mastered")
+        ready = row.get("ready")
+        next_review = row.get("nextReviewAt")
         assert isinstance(mastered, Literal) and isinstance(ready, Literal)
+        when: datetime | None = None
+        if next_review is not None:
+            assert isinstance(next_review, Literal)
+            parsed = next_review.toPython()
+            assert isinstance(parsed, datetime)
+            when = parsed
         result[concept] = MapRow(
             mastery=None if mastery is None else Decimal(str(mastery)),
             mastered=bool(mastered.toPython()),
             ready=bool(ready.toPython()),
-            next_review=None if next_review is None else str(next_review),
+            next_review=when,
         )
     return result
 
@@ -345,11 +395,11 @@ EXPECTED_MAP: dict[str, MapRow] = {
     "gradient-of-a-curve": MapRow(Decimal("0.97"), mastered=True, ready=False),
     "first-principles": MapRow(Decimal("0.95"), mastered=True, ready=False),
     "power-rule": MapRow(
-        Decimal("0.96"), mastered=True, ready=False, next_review="2026-11-23T16:20:00Z"
+        Decimal("0.96"), mastered=True, ready=False, next_review=datetime(2026, 11, 23, 16, 20, tzinfo=UTC)
     ),
     # Started but shaky; its one prerequisite is mastered, so it is ready to learn.
     "differentiating-polynomials": MapRow(
-        Decimal("0.62"), mastered=False, ready=True, next_review="2026-11-14T16:15:00Z"
+        Decimal("0.62"), mastered=False, ready=True, next_review=datetime(2026, 11, 14, 16, 15, tzinfo=UTC)
     ),
     # Not started; its one prerequisite is mastered.
     "rational-powers": MapRow(None, mastered=False, ready=True),
@@ -391,6 +441,20 @@ def test_learner_map_needs_all_three_kinds_of_evidence() -> None:
         after = learner_map(ds)
         assert not after["power-rule"].mastered
         assert not after["rational-powers"].ready
+
+
+def test_learner_map_reads_booleans_by_value() -> None:
+    """ "1" is as true as "true"; a store may hold either spelling."""
+    ds = load_dataset()
+    learner = ds.graph(LEARNER_GRAPH)
+    for estimate in list(learner.subjects(RDF.type, LP.MasteryEstimate)):
+        for flag in (LP.canExplain, LP.canApply, LP.canRetain):
+            value = learner.value(estimate, flag)
+            assert isinstance(value, Literal)
+            spelling = "1" if value.toPython() else "0"
+            learner.set((estimate, flag, Literal(spelling, datatype=XSD_NS.boolean)))
+    assert learner_findings(ds) == set()
+    assert learner_map(ds) == EXPECTED_MAP
 
 
 def test_learner_map_for_a_new_learner_offers_only_the_starting_concept() -> None:
@@ -611,3 +675,128 @@ def test_each_fixed_list_in_the_shapes_matches_the_ontology() -> None:
         assert len(kinds) == 1, f"a fixed list mixes value classes: {sorted(map(str, allowed))}"
         (kind,) = kinds
         assert allowed == set(ontology.subjects(RDF.type, kind))
+
+
+# --------------------------------------------------------------------------
+# Every field rule in the shapes bites
+# --------------------------------------------------------------------------
+#
+# The broken fixtures above cover the rules worth a named example. The tests
+# below go through every field of every shape, so that no constraint in
+# shapes.ttl is there untested: take a conforming node from the good fixture,
+# spoil one field, and the validator must object to exactly that field.
+
+
+@dataclass(frozen=True)
+class FieldRule:
+    """One field of one shape, with a conforming node to spoil."""
+
+    graph: URIRef
+    node: URIRef
+    path: URIRef
+    required: bool
+    single: bool
+
+    def __str__(self) -> str:
+        return f"{self.node.rsplit('/', 2)[-2]}/{self.node.rsplit('/', 1)[-1]}:{self.path}"
+
+
+def field_rules() -> list[FieldRule]:
+    shapes = load_turtle("shapes.ttl")
+    ds = load_dataset()
+    rules: list[FieldRule] = []
+    for shape, target in sorted(shapes.subject_objects(SH.targetClass), key=str):
+        for field in shapes.objects(shape, SH.property):
+            path = shapes.value(field, SH.path)
+            if not isinstance(path, URIRef):
+                continue  # inverse paths have their own broken fixture
+            least = shapes.value(field, SH.minCount)
+            most = shapes.value(field, SH.maxCount)
+            # A conforming node of this class that has the field set.
+            holder = next(
+                (
+                    (name, node)
+                    for name in (PACK_GRAPH, LEARNER_GRAPH)
+                    for node in instances(ds.graph(name), target)
+                    if (node, path, None) in ds.graph(name)
+                ),
+                None,
+            )
+            assert holder is not None, f"no fixture node has {path} for {target}"
+            rules.append(
+                FieldRule(
+                    graph=holder[0],
+                    node=holder[1],
+                    path=path,
+                    required=least is not None and int(str(least)) >= 1,
+                    single=most is not None and int(str(most)) == 1,
+                )
+            )
+    return rules
+
+
+FIELD_RULES = field_rules()
+NONSENSE = Literal("2020", datatype=XSD_NS.gYear)
+
+
+def spoiled(rule: FieldRule) -> tuple[Dataset, Graph]:
+    ds = load_dataset()
+    return ds, ds.graph(rule.graph)
+
+
+def test_field_rules_cover_the_shapes() -> None:
+    assert len(FIELD_RULES) > 90
+    assert len({rule.path for rule in FIELD_RULES}) > 60
+
+
+COUNT_RULES = {str(SH.MinCountConstraintComponent), str(SH.MaxCountConstraintComponent)}
+
+
+def broken_rules(ds: Dataset, rule: FieldRule) -> set[str]:
+    """Which rules the spoiled field broke, by SHACL constraint component."""
+    return {
+        result.rule
+        for result in shacl_results(as_default_graph(ds, rule.graph))
+        if result.node == str(rule.node) and result.where == str(rule.path)
+    }
+
+
+@pytest.mark.parametrize("rule", FIELD_RULES, ids=str)
+def test_a_wrong_kind_of_value_is_refused(rule: FieldRule) -> None:
+    ds, graph = spoiled(rule)
+    graph.remove((rule.node, rule.path, None))
+    graph.add((rule.node, rule.path, NONSENSE))
+    # Refused for what the value is, not for how many values there are.
+    assert broken_rules(ds, rule) - COUNT_RULES != set()
+
+
+@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.required], ids=str)
+def test_a_missing_required_field_is_refused(rule: FieldRule) -> None:
+    ds, graph = spoiled(rule)
+    graph.remove((rule.node, rule.path, None))
+    assert str(SH.MinCountConstraintComponent) in broken_rules(ds, rule)
+
+
+@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.single], ids=str)
+def test_a_second_value_for_a_single_field_is_refused(rule: FieldRule) -> None:
+    ds, graph = spoiled(rule)
+    assert len(list(graph.objects(rule.node, rule.path))) == 1
+    graph.add((rule.node, rule.path, NONSENSE))
+    assert str(SH.MaxCountConstraintComponent) in broken_rules(ds, rule)
+
+
+def test_every_kind_of_node_refuses_a_field_it_does_not_list() -> None:
+    shapes = load_turtle("shapes.ttl")
+    unknown = LP.notAField
+    targets = sorted(shape_targets(shapes), key=str)
+    assert len(targets) >= 19
+    for target in targets:
+        ds = load_dataset()
+        name, node = next(
+            (name, node)
+            for name in (PACK_GRAPH, LEARNER_GRAPH)
+            for node in instances(ds.graph(name), target)
+        )
+        ds.graph(name).add((node, unknown, Literal("anything")))
+        found = shacl_findings(as_default_graph(ds, name))
+        assert found == {Finding(SHAPES, str(node), str(unknown))}, target

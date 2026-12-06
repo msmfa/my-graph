@@ -1,0 +1,9 @@
+# Check: prerequisites must never form a cycle.
+# One row per concept that, by following lp:requires, comes back to itself.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node lp:requires+ ?node .
+}
+ORDER BY ?node

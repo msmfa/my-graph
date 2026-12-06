@@ -1,0 +1,11 @@
+# Check: one pack-version graph holds exactly one subject pack.
+# One row per subject pack when the graph holds more than one.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node a lp:SubjectPack .
+  ?other a lp:SubjectPack .
+  FILTER (?node != ?other)
+}
+ORDER BY ?node

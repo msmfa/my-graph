@@ -1,0 +1,15 @@
+# Check: a wrong answer may only reveal a misconception of a concept that its
+# own question assesses.
+# One row per wrong answer tagged with some other concept's misconception.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?question lp:hasWrongAnswer ?node .
+  ?node lp:reveals ?misconception .
+  FILTER NOT EXISTS {
+    ?misconception lp:misconceptionOf ?concept .
+    ?question lp:assesses ?concept .
+  }
+}
+ORDER BY ?node

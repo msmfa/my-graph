@@ -1,0 +1,19 @@
+# Check: every question must be tagged with misconceptions.
+# One row per question that has no wrong answers at all, or that has a wrong
+# answer which reveals no misconception.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  {
+    ?node a lp:Question .
+    FILTER NOT EXISTS { ?node lp:hasWrongAnswer ?anyWrongAnswer }
+  }
+  UNION
+  {
+    ?node a lp:Question ;
+          lp:hasWrongAnswer ?wrongAnswer .
+    FILTER NOT EXISTS { ?wrongAnswer lp:reveals ?misconception }
+  }
+}
+ORDER BY ?node

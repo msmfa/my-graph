@@ -1,0 +1,11 @@
+# Check: one learner graph holds exactly one learner.
+# One row per learner when the graph holds more than one.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node a lp:Learner .
+  ?other a lp:Learner .
+  FILTER (?node != ?other)
+}
+ORDER BY ?node

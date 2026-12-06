@@ -1,0 +1,11 @@
+# Check: topics nest without loops.
+# One row per topic that, by following skos:broader, comes back to itself.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node a lp:Topic ;
+        skos:broader+ ?node .
+}
+ORDER BY ?node

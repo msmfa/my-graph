@@ -1,0 +1,15 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# one pack-version graph holds exactly one subject pack.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+pack:another-pack a lp:SubjectPack, skos:ConceptScheme ;
+    skos:prefLabel "A second pack" ;
+    lp:slug "another-pack" ;
+    lp:version "0.1.0" .

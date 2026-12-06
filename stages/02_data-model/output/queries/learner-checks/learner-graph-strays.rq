@@ -1,0 +1,31 @@
+# Check: a learner graph holds only the kinds of thing the model names.
+# One row per node that has a type the model does not allow in a learner
+# graph, or that has none of the allowed kinds at all (a free-form note, say).
+# shapes.ttl then checks every allowed kind field by field.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX xapi: <https://w3id.org/xapi/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  {
+    ?node a ?type .
+    FILTER (?type NOT IN (
+      lp:Learner, lp:Accommodation, lp:Attempt, lp:MasteryEstimate,
+      lp:MemoryState, lp:Decision, lp:ProfileCorrection,
+      prov:Agent, prov:Activity, xapi:Statement
+    ))
+  }
+  UNION
+  {
+    ?node ?anyProperty ?anyValue .
+    FILTER NOT EXISTS {
+      ?node a ?kind .
+      FILTER (?kind IN (
+        lp:Learner, lp:Accommodation, lp:Attempt, lp:MasteryEstimate,
+        lp:MemoryState, lp:Decision, lp:ProfileCorrection
+      ))
+    }
+  }
+}
+ORDER BY ?node

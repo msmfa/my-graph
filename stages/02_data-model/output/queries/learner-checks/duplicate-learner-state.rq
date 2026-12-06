@@ -1,0 +1,15 @@
+# Check: a learner has one current mastery estimate and one memory state per
+# concept. One row per estimate or memory state that shares its concept with
+# another of the same kind.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  VALUES ?kind { lp:MasteryEstimate lp:MemoryState }
+  ?node a ?kind ;
+        lp:forConcept ?concept .
+  ?other a ?kind ;
+         lp:forConcept ?concept .
+  FILTER (?node != ?other)
+}
+ORDER BY ?node

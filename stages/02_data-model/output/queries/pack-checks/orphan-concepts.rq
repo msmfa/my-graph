@@ -1,0 +1,12 @@
+# Check: every concept must be placed on the map.
+# One row per concept with no prerequisite link in either direction: it
+# requires nothing and nothing requires it.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node a lp:Concept .
+  FILTER NOT EXISTS { ?node lp:requires ?prerequisite }
+  FILTER NOT EXISTS { ?dependent lp:requires ?node }
+}
+ORDER BY ?node

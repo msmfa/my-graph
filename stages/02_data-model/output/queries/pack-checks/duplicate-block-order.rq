@@ -1,0 +1,13 @@
+# Check: the blocks of a teaching material have distinct positions.
+# One row per block that shares its position with another block of the same
+# material.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?material lp:hasBlock ?node , ?other .
+  ?node lp:blockOrder ?position .
+  ?other lp:blockOrder ?position .
+  FILTER (?node != ?other)
+}
+ORDER BY ?node

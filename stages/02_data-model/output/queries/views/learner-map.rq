@@ -1,0 +1,48 @@
+# View: the learner map. One row per concept of a pack, for one learner.
+#
+# Run it over exactly two graphs: one pack-version graph and one learner
+# graph (see named-graphs.md). It never names a graph itself.
+#
+#   ?mastery       the BKT probability, unbound if the learner has not met the concept
+#   ?mastered      true when the learner can explain, apply and retain the concept
+#   ?ready         true when the concept is not mastered and every direct
+#                  prerequisite is; a concept with no prerequisites is ready
+#   ?nextReviewAt  when the next spaced review is due, if one is scheduled
+PREFIX lp:   <https://learning-platform.example/ontology#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?concept ?label ?mastery ?mastered ?ready ?nextReviewAt
+WHERE {
+  ?concept a lp:Concept ;
+           skos:prefLabel ?label .
+  OPTIONAL {
+    ?estimate a lp:MasteryEstimate ;
+              lp:forConcept ?concept ;
+              lp:probability ?mastery ;
+              lp:canExplain ?canExplain ;
+              lp:canApply ?canApply ;
+              lp:canRetain ?canRetain .
+  }
+  OPTIONAL {
+    ?memory a lp:MemoryState ;
+            lp:forConcept ?concept ;
+            lp:nextReviewAt ?nextReviewAt .
+  }
+  BIND (COALESCE(?canExplain && ?canApply && ?canRetain, false) AS ?mastered)
+  BIND (
+    NOT EXISTS {
+      ?concept lp:requires ?prerequisite .
+      FILTER NOT EXISTS {
+        ?prerequisiteEstimate a lp:MasteryEstimate ;
+                              lp:forConcept ?prerequisite ;
+                              lp:canExplain ?explains ;
+                              lp:canApply ?applies ;
+                              lp:canRetain ?retains .
+        FILTER (?explains && ?applies && ?retains)
+      }
+    }
+    AS ?prerequisitesMet
+  )
+  BIND (!?mastered && ?prerequisitesMet AS ?ready)
+}
+ORDER BY ?concept
