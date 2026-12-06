@@ -194,3 +194,24 @@ def test_the_bandit_finds_a_hidden_best_approach() -> None:
         own.append(Outcome(choice.approach, value, 1.0))
         picks.append(choice.approach)
     assert Counter(picks[-50:])["socratic-contrast"] >= 35
+
+
+# ------------------------------------------------------------ one draw
+
+
+def test_one_draw_takes_the_approach_whose_sample_is_highest() -> None:
+    from engine.bandit import sample
+
+    arms = {"proven": Arm(400.0, 2.0), "poor": Arm(2.0, 400.0)}
+    rng = random.Random(7)
+    assert {sample(arms, rng) for _ in range(200)} == {"proven"}
+
+
+def test_one_draw_tries_each_approach_about_as_often_as_it_may_be_best() -> None:
+    from engine.bandit import sample
+
+    arms = {"a": Arm(1.0, 1.0), "b": Arm(1.0, 1.0), "c": Arm(1.0, 1.0)}
+    rng = random.Random(7)
+    picks = [sample(arms, rng) for _ in range(3000)]
+    for name in arms:
+        assert 0.28 < picks.count(name) / 3000 < 0.39
