@@ -1,7 +1,9 @@
-# The catalog graph for the tests: which pack-version graph is live.
+# The catalog graph for the tests: every published version of each pack, and
+# which one is live.
 # Loaded into https://learning-platform.example/graph/catalog
 
 @prefix lp: <https://learning-platform.example/ontology#> .
 
 <https://learning-platform.example/pack/fixture-differentiation>
+    lp:publishedGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:liveGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> .

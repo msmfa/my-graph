@@ -1,0 +1,7 @@
+# BROKEN ON PURPOSE. Added to the good catalog fixture, this breaks one rule:
+# a pack with published versions has one of them live.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+
+pack:another-pack lp:publishedGraph <https://learning-platform.example/graph/pack/another-pack/1.0.0> .

@@ -1,0 +1,16 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# no name in a pack's addresses may have the form of a learner's id.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<source/l-7f3k9q2m> a lp:Source ;
+    lp:citation "Fixture source C (made up for tests)." ;
+    lp:licence "Ours" ;
+    lp:passage "Page 1." .

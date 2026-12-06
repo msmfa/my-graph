@@ -18,7 +18,7 @@ WHERE {
       lp:WrongAnswer, lp:TeachingMaterial, lp:ContentBlock,
       lp:Source, lp:DraftingActivity, lp:ReviewActivity,
       skos:ConceptScheme, skos:Concept,
-      prov:Person, prov:SoftwareAgent, prov:Organization
+      prov:Person, prov:SoftwareAgent
     ))
   }
   UNION
@@ -30,7 +30,7 @@ WHERE {
         lp:SubjectPack, lp:Topic, lp:Concept, lp:Misconception, lp:Question,
         lp:WrongAnswer, lp:TeachingMaterial, lp:ContentBlock,
         lp:Source, lp:DraftingActivity, lp:ReviewActivity,
-        prov:Person, prov:SoftwareAgent, prov:Organization
+        prov:Person, prov:SoftwareAgent
       ))
     }
   }

@@ -1,0 +1,17 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# the address of a thing says what kind it is: a source sits under source/,
+# not under question/.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<question/not-a-question> a lp:Source ;
+    lp:citation "Fixture source D (made up for tests)." ;
+    lp:licence "Ours" ;
+    lp:passage "Page 2." .

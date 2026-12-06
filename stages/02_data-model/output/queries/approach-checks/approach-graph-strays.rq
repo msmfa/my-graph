@@ -1,6 +1,7 @@
 # Check: the approaches graph holds teaching approaches and nothing else.
 # One row per node that is not a teaching approach, has any other type as
-# well, or does not sit under .../approach/. shapes.ttl then checks each
+# well, or whose address is not .../approach/{name} with a plain name
+# (lower-case letters, digits and hyphens). shapes.ttl then checks each
 # approach field by field.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 
@@ -18,7 +19,7 @@ WHERE {
   UNION
   {
     ?node ?anyProperty ?anyValue .
-    FILTER (!isIRI(?node) || !STRSTARTS(STR(?node), "https://learning-platform.example/approach/"))
+    FILTER (!isIRI(?node) || !REGEX(STR(?node), "^https://learning-platform\\.example/approach/[a-z0-9]+(-[a-z0-9]+)*$"))
   }
 }
 ORDER BY ?node

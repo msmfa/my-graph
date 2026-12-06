@@ -1,0 +1,10 @@
+# BROKEN ON PURPOSE. Added to the good catalog fixture, this breaks one rule:
+# a pack's address is .../pack/ and its slug, in lower case with hyphens.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix learner: <https://learning-platform.example/learner/> .
+
+<https://learning-platform.example/pack/Bad_Slug> lp:publishedGraph <https://learning-platform.example/graph/pack/Bad_Slug/1.0.0> ;
+    lp:liveGraph <https://learning-platform.example/graph/pack/Bad_Slug/1.0.0> .

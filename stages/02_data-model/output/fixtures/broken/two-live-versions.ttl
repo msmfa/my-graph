@@ -6,4 +6,6 @@
 @prefix pack: <https://learning-platform.example/pack/> .
 @prefix learner: <https://learning-platform.example/learner/> .
 
-pack:fixture-differentiation lp:liveGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.2.0> .
+pack:fixture-differentiation
+    lp:publishedGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.2.0> ;
+    lp:liveGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.2.0> .

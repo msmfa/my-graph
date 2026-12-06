@@ -1,0 +1,15 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# an agent is a person or a piece of software. No activity can be carried out
+# by an organisation, so none may be listed.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<agent/some-school> a prov:Organization ;
+    rdfs:label "Some school" .

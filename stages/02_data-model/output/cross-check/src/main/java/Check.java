@@ -54,6 +54,7 @@ public class Check {
       "catalog-checks", List.of(CATALOG),
       "learner-checks", List.of(LEARNER),
       "learner-pack-checks", List.of(LEARNER, PACK, APPROACHES),
+      "learner-catalog-checks", List.of(LEARNER, CATALOG),
       "views", List.of(PACK, LEARNER));
 
   /** Which graph a broken fixture is added to. */
@@ -159,6 +160,9 @@ public class Check {
   static String plain(Value value) {
     if (value == null) {
       return "-";
+    }
+    if (value.isBNode()) {
+      return "(no address)";
     }
     if (value instanceof Literal literal) {
       IRI type = literal.getDatatype();

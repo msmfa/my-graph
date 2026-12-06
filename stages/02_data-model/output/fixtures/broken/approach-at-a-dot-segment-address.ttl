@@ -1,0 +1,18 @@
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
+# an approach's address is the approaches address and a plain name.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<https://learning-platform.example/approach/../learner/l-7f3k9q2m> a lp:TeachingApproach ;
+    skos:prefLabel "An approach at a learner's address in disguise" ;
+    lp:startsFrom lp:ConcreteFirst ;
+    lp:stepSize lp:MediumSteps ;
+    lp:dialogueStyle lp:Direct ;
+    lp:usesInterestAnalogies false ;
+    lp:usesContrastingCases false ;
+    lp:usesErroneousExamples false ;
+    lp:interleavingDose lp:NoInterleaving ;
+    lp:pacing lp:SteadyPace ;
+    lp:sessionLength lp:MediumSession .

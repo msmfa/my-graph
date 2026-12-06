@@ -1,37 +1,47 @@
-# Check: the catalog says which version of each pack is live, and nothing
-# else. One row per subject that:
-#   - says anything other than lp:liveGraph;
+# Check: the catalog lists the published versions of each pack and says
+# which one is live, and nothing else. One row per subject that:
+#   - says anything other than lp:publishedGraph and lp:liveGraph;
 #   - is not a pack's address, .../pack/{slug};
-#   - names a live graph that is not one of that pack's own version graphs,
+#   - names a graph that is not one of that pack's own version graphs,
 #     .../graph/pack/{slug}/{version};
-#   - names more than one live graph.
+#   - names a live graph that is not among its published graphs;
+#   - names more than one live graph, or has published graphs and none live.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 
 SELECT DISTINCT ?node
 WHERE {
   {
     ?node ?property ?anyValue .
-    FILTER (?property != lp:liveGraph)
+    FILTER (?property NOT IN (lp:publishedGraph, lp:liveGraph))
   }
   UNION
   {
-    ?node lp:liveGraph ?graph .
-    FILTER (!isIRI(?node)
-         || !REGEX(STR(?node), "^https://learning-platform\\.example/pack/[a-z0-9]+(-[a-z0-9]+)*$"))
+    ?node ?anyProperty ?anyValue .
+    FILTER (!isIRI(?node) || !REGEX(STR(?node), "^https://learning-platform\\.example/pack/[a-z0-9]+(-[a-z0-9]+)*$"))
   }
   UNION
   {
-    ?node lp:liveGraph ?graph .
-    BIND (CONCAT("https://learning-platform.example/graph/pack/",
-                 STRAFTER(STR(?node), "https://learning-platform.example/pack/"), "/") AS ?versions)
+    VALUES ?property { lp:publishedGraph lp:liveGraph }
+    ?node ?property ?graph .
+    BIND (CONCAT("https://learning-platform.example/graph/pack/", STRAFTER(STR(?node), "https://learning-platform.example/pack/"), "/") AS ?versions)
     FILTER (!isIRI(?graph)
          || !STRSTARTS(STR(?graph), ?versions)
          || !REGEX(STRAFTER(STR(?graph), ?versions), "^[0-9]+\\.[0-9]+\\.[0-9]+$"))
   }
   UNION
   {
+    ?node lp:liveGraph ?graph .
+    FILTER NOT EXISTS { ?node lp:publishedGraph ?graph }
+  }
+  UNION
+  {
     ?node lp:liveGraph ?graph , ?otherGraph .
     FILTER (?graph != ?otherGraph)
+  }
+  UNION
+  {
+    ?node lp:publishedGraph ?graph .
+    FILTER NOT EXISTS { ?node lp:liveGraph ?anyGraph }
   }
 }
 ORDER BY ?node

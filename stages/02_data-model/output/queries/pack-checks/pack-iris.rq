@@ -1,13 +1,21 @@
-# Check: everything in a pack graph sits under the pack's own address, and
-# points only at the pack's own content, at a teaching approach, or at a
-# term of the ontology. One row per:
+# Check: everything in a pack graph has an address of a fixed form under the
+# pack's own address, and points only at the pack's own content, at a
+# teaching approach, or at a term of the ontology. One row per:
 #   - pack whose address is not .../pack/{its slug};
-#   - node that is not the pack and does not sit under the pack's address
-#     (so no learner's address, no other pack's, no address elsewhere);
-#   - node that points at an address outside those three places.
+#   - node whose address is not its kind and a plain name under the pack's
+#     address: .../pack/{slug}/concept/{name} for a concept, and so on,
+#     with .../question/{name}/wrong/{n} for a wrong answer and
+#     .../material/{name}/block/{n} for a content block. A name is lower-case
+#     letters, digits and hyphens, so an address has no "..", no "%" and no
+#     other pack's or learner's address in it;
+#   - node with a name that has the form of a learner's id;
+#   - node that points at an address outside the pack, the approaches and
+#     the ontology;
+#   - node with no address at all (a blank node), and whatever points at it.
 # With this, no pack graph can name a learner by address, and two packs can
 # never claim the same content.
 PREFIX lp:   <https://learning-platform.example/ontology#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
 PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 
 SELECT DISTINCT ?node
@@ -15,26 +23,50 @@ WHERE {
   {
     ?node a lp:SubjectPack ;
           lp:slug ?slug .
-    FILTER (STR(?node) != CONCAT("https://learning-platform.example/pack/", STR(?slug)))
+    FILTER (!isIRI(?node) || STR(?node) != CONCAT("https://learning-platform.example/pack/", STR(?slug)))
+  }
+  UNION
+  {
+    VALUES (?kind ?form) {
+      (lp:Topic "^topic/[a-z0-9]+(-[a-z0-9]+)*$")
+      (lp:Concept "^concept/[a-z0-9]+(-[a-z0-9]+)*$")
+      (lp:Misconception "^misconception/[a-z0-9]+(-[a-z0-9]+)*$")
+      (lp:Question "^question/[a-z0-9]+(-[a-z0-9]+)*$")
+      (lp:WrongAnswer "^question/[a-z0-9]+(-[a-z0-9]+)*/wrong/[0-9]+$")
+      (lp:TeachingMaterial "^material/[a-z0-9]+(-[a-z0-9]+)*$")
+      (lp:ContentBlock "^material/[a-z0-9]+(-[a-z0-9]+)*/block/[0-9]+$")
+      (lp:Source "^source/[a-z0-9]+(-[a-z0-9]+)*$")
+      (lp:DraftingActivity "^activity/[a-z0-9]+(-[a-z0-9]+)*$")
+      (lp:ReviewActivity "^activity/[a-z0-9]+(-[a-z0-9]+)*$")
+      (prov:Person "^agent/[a-z0-9]+(-[a-z0-9]+)*$")
+      (prov:SoftwareAgent "^agent/[a-z0-9]+(-[a-z0-9]+)*$")
+    }
+    ?node a ?kind .
+    FILTER NOT EXISTS {
+      ?pack a lp:SubjectPack .
+      FILTER (STRSTARTS(STR(?node), CONCAT(STR(?pack), "/")))
+      FILTER (REGEX(STRAFTER(STR(?node), CONCAT(STR(?pack), "/")), ?form))
+    }
   }
   UNION
   {
     ?node ?anyProperty ?anyValue .
-    FILTER NOT EXISTS {
-      ?pack a lp:SubjectPack .
-      FILTER (?node = ?pack || STRSTARTS(STR(?node), CONCAT(STR(?pack), "/")))
-    }
+    FILTER (isIRI(?node) && REGEX(STR(?node), "/l-[a-z0-9]{8,32}(/|$)"))
   }
   UNION
   {
     ?node ?property ?target .
     FILTER (isIRI(?target) && ?property != rdf:type)
-    FILTER (!STRSTARTS(STR(?target), "https://learning-platform.example/approach/"))
+    FILTER (!REGEX(STR(?target), "^https://learning-platform\\.example/approach/[a-z0-9]+(-[a-z0-9]+)*$"))
     FILTER (!STRSTARTS(STR(?target), "https://learning-platform.example/ontology#"))
     FILTER NOT EXISTS {
       ?pack a lp:SubjectPack .
       FILTER (?target = ?pack || STRSTARTS(STR(?target), CONCAT(STR(?pack), "/")))
     }
   }
+  UNION
+  { ?node ?anyProperty ?anyValue . FILTER (isBlank(?node)) }
+  UNION
+  { ?node ?anyProperty ?blank .    FILTER (isBlank(?blank)) }
 }
 ORDER BY ?node

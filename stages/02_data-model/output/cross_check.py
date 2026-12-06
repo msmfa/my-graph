@@ -20,7 +20,7 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
-from rdflib import Graph, Literal
+from rdflib import BNode, Graph, Literal
 from rdflib.query import ResultRow
 from rdflib.term import Node
 from test_model import (
@@ -37,6 +37,8 @@ def plain(value: Node | None) -> str:
     """One value in a form that does not depend on how an engine writes it."""
     if value is None:
         return "-"
+    if isinstance(value, BNode):
+        return "(no address)"
     if isinstance(value, Literal):
         native = value.toPython()
         if isinstance(native, bool):
@@ -59,7 +61,12 @@ def result_lines(world: Graph, query_text: str) -> list[str]:
 
 
 def main() -> None:
-    scenarios: list[tuple[GraphKind, str | None]] = [("pack", None), *ALL_CASES]
+    scenarios: list[tuple[GraphKind, str | None]] = [
+        ("pack", None),
+        *ALL_CASES,
+        ("pack", "blank-node-in-pack-graph"),
+        ("learner", "blank-node-in-learner-graph"),
+    ]
     for into, name in scenarios:
         ds = load_dataset(name, into)
         for folder, graphs in QUERY_WORLDS.items():

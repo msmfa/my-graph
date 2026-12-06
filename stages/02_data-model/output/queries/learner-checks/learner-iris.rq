@@ -1,13 +1,12 @@
-# Check: a learner graph is self-contained and addressed by the learner's id.
-# One row per:
+# Check: a learner graph is addressed by the learner's id and nothing in it
+# has a free-form address. One row per:
 #   - learner whose address is not .../learner/{its pseudonymous id};
-#   - node that does not sit under the address of a learner in this graph;
-#   - node that points at learner data which is not under such an address
-#     (another learner's data);
 #   - attempt, decision, correction or accommodation whose address is not
-#     its kind and a number, .../learner/{id}/attempt/{n};
+#     the learner's address, its kind and a number: .../learner/{id}/attempt/{n};
 #   - mastery estimate or memory state whose address is not built from its
-#     concept, .../learner/{id}/mastery/{pack slug}/{concept name}.
+#     learner and concept: .../learner/{id}/mastery/{pack slug}/{concept name};
+#   - node that points at another learner's data;
+#   - node with no address at all (a blank node), and whatever points at it.
 # With these, dropping the learner's graph removes every mention of them,
 # and an address cannot carry a name, a date or a diagnosis.
 PREFIX lp:   <https://learning-platform.example/ontology#>
@@ -17,26 +16,7 @@ WHERE {
   {
     ?node a lp:Learner ;
           lp:pseudonymousId ?id .
-    FILTER (STR(?node) != CONCAT("https://learning-platform.example/learner/", STR(?id)))
-  }
-  UNION
-  {
-    ?node ?anyProperty ?anyValue .
-    FILTER NOT EXISTS {
-      ?owner a lp:Learner .
-      FILTER (?node = ?owner || STRSTARTS(STR(?node), CONCAT(STR(?owner), "/")))
-    }
-  }
-  UNION
-  {
-    ?node ?anyProperty ?target .
-    FILTER (isIRI(?target))
-    FILTER (STRSTARTS(STR(?target), "https://learning-platform.example/learner/")
-         || STRSTARTS(STR(?target), "https://learning-platform.example/graph/learner/"))
-    FILTER NOT EXISTS {
-      ?owner a lp:Learner .
-      FILTER (?target = ?owner || STRSTARTS(STR(?target), CONCAT(STR(?owner), "/")))
-    }
+    FILTER (!isIRI(?node) || STR(?node) != CONCAT("https://learning-platform.example/learner/", STR(?id)))
   }
   UNION
   {
@@ -64,5 +44,20 @@ WHERE {
       FILTER (STR(?node) = CONCAT(STR(?owner), ?segment, ?slug, "/", ?name))
     }
   }
+  UNION
+  {
+    ?node ?anyProperty ?target .
+    FILTER (isIRI(?target))
+    FILTER (STRSTARTS(STR(?target), "https://learning-platform.example/learner/")
+         || STRSTARTS(STR(?target), "https://learning-platform.example/graph/learner/"))
+    FILTER NOT EXISTS {
+      ?owner a lp:Learner .
+      FILTER (?target = ?owner || STRSTARTS(STR(?target), CONCAT(STR(?owner), "/")))
+    }
+  }
+  UNION
+  { ?node ?anyProperty ?anyValue . FILTER (isBlank(?node)) }
+  UNION
+  { ?node ?anyProperty ?blank .    FILTER (isBlank(?blank)) }
 }
 ORDER BY ?node

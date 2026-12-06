@@ -12,6 +12,6 @@
 @prefix learner: <https://learning-platform.example/learner/> .
 @prefix approach: <https://learning-platform.example/approach/> .
 
-<agent/some-school> a prov:Organization ;
+<agent/some-school> a prov:Person ;
     rdfs:label "A school" ;
     rdfs:comment "A note about one of its pupils." .

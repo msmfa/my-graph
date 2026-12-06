@@ -1,0 +1,13 @@
+# Check, over a learner graph together with the catalog: every record names
+# a version of a pack that was really published.
+# One row per record whose lp:packGraph is not among the catalog's published
+# graphs. Without this, a record could name a version nobody checks it
+# against and so skip every check of what it points at.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node lp:packGraph ?graph .
+  FILTER NOT EXISTS { ?pack lp:publishedGraph ?graph }
+}
+ORDER BY ?node

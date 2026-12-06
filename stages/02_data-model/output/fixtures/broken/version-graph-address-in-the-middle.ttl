@@ -1,0 +1,10 @@
+# BROKEN ON PURPOSE. Added to the good catalog fixture, this breaks one rule:
+# a version graph's address starts with .../graph/pack/ and the pack's slug.
+# Having that somewhere in the middle is not enough.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix learner: <https://learning-platform.example/learner/> .
+
+pack:fixture-differentiation lp:publishedGraph <https://elsewhere.example/x/https://learning-platform.example/graph/pack/fixture-differentiation/0.3.0> .
