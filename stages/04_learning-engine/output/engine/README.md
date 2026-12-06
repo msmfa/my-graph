@@ -1,0 +1,83 @@
+# The learning engine
+
+The engine keeps track of what each learner knows and remembers, decides what to do next and how to teach it, and says why in plain English. It knows nothing about maths or any other subject: a subject reaches it as a published pack of concepts, questions and misconceptions in the graph store.
+
+It is a Python service (FastAPI). The app's own server is its only caller.
+
+## What it does
+
+| Endpoint | What it does |
+|---|---|
+| `POST /learners` | Creates a learner with an age band, interests and accommodations; returns a random id |
+| `GET /learners/{id}/profile` | What the engine holds about the learner, in plain terms |
+| `PATCH /learners/{id}/profile` | A correction from the learner: "I know this", "I don't know this", or a preference |
+| `DELETE /learners/{id}` | Drops the learner's graph; nothing of theirs remains |
+| `POST /diagnostic/next` | The next placement question, or the placement (within 15 questions) |
+| `GET /learners/{id}/map?pack=` | Mastery and readiness for each concept in a pack |
+| `POST /sessions/{id}/next-step` | The next concept, activity and teaching approach, with the why |
+| `POST /events` | An answer, a hint, a self-explanation grade or a confidence rating |
+| `GET /learners/{id}/reviews/due?pack=` | Reviews due now, interleaved by topic |
+| `POST /rewards` | The delayed result of an earlier decision |
+| `GET /decisions/{id}` | One stored decision: what was chosen, over what, and why |
+
+Every body carries a `kind` field. Errors are `{"kind": "error", "code": "not_found" | "invalid" | "store_unavailable", "message": ...}` with status 404, 422 or 503. The full description is `../openapi.json`.
+
+## How it is put together
+
+| File | What it holds |
+|---|---|
+| `bkt.py` | Graph-aware Bayesian knowledge tracing: an answer moves belief in its concept and, less, in the concepts around it |
+| `fsrs.py` | The FSRS-6 memory model (formulas and starting parameters from py-fsrs 6.3.4, MIT licence) and a per-learner speed fitted to that learner's own reviews |
+| `diagnostic.py` | Picks the placement question that is expected to tell us the most |
+| `bandit.py` | Chooses a teaching approach by Thompson sampling; the reward and its short-term stand-in |
+| `tracing.py` | Works a learner's estimates and memory out again from their whole history |
+| `model.py` | Reading and writing the data model's records as RDF |
+| `validation.py` | Checks a learner's graph against stage 02's shapes and queries before every write |
+| `store.py` | The graph store behind an interface: in memory, and GraphDB over its REST interface |
+| `service.py` | One method for each endpoint |
+| `schemas.py`, `app.py` | The API's bodies and routes |
+| `config.py` | Every number the engine can be tuned with |
+| `seed.py`, `export_openapi.py` | Load the made-up fixtures; write `openapi.json` |
+
+Three rules run through it. A learner's estimates are never patched: after every event they are worked out again from the learner's records, so what is stored can always be explained from the records beside it. Nothing is written without passing stage 02's checks. No query ever runs over the whole database: every query names the graphs it may read.
+
+## Running the tests
+
+From the workspace root:
+
+```
+uv run pytest stages/04_learning-engine/output/engine
+uv run pyright stages/04_learning-engine/output/engine
+```
+
+Every test that touches a store runs twice: on the in-memory store, and on the GraphDB adapter talking to a stand-in written from the RDF4J protocol documentation. To run them a third time against a real GraphDB, start one (below) and set:
+
+```
+GRAPHDB_TEST_URL=http://localhost:7200 GRAPHDB_TEST_REPOSITORY=learning-platform-test \
+  uv run pytest stages/04_learning-engine/output/engine
+```
+
+The tests empty that repository before each test. It must be one kept for tests; the tests refuse a repository whose name does not contain "test".
+
+## Running it
+
+From `stages/04_learning-engine/output`:
+
+```
+docker compose up --build
+```
+
+This starts GraphDB (free edition), creates two repositories with reasoning off (`learning-platform` and `learning-platform-test`), and starts the engine on http://localhost:8000 (interactive description at `/docs`). GraphDB starts empty. To load the made-up pack and learner from stage 02's fixtures:
+
+```
+docker compose exec engine /app/.venv/bin/python -m engine.seed
+```
+
+The settings are environment variables, listed in `../.env.example`.
+
+## What it does not do yet
+
+- **It trusts its caller.** There is no login on the API. It must sit behind the app's server and never be reachable from the internet.
+- **One process.** Changes to one learner are kept in order by a lock inside the process, so it runs with one worker. Two engines writing the same learner at once could lose a record.
+- **It has not met a real GraphDB.** See `../review.md`.
+- **Writes slow down as a learner's history grows**, because the whole graph is checked and rewritten on every event. See `../review.md`, "write load".

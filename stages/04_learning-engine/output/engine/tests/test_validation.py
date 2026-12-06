@@ -11,6 +11,7 @@ import random
 import re
 import time
 from pathlib import Path
+from typing import cast
 
 import pytest
 from pyshacl import validate  # pyright: ignore[reportUnknownVariableType]
@@ -67,11 +68,14 @@ def name(term: Node | None) -> str:
 def the_plain_way(learner: Graph) -> list[str]:
     """Every check run by rdflib and pyshacl, each query over the graphs it may read."""
     found: list[str] = []
-    outcome = validate(
-        learner,
-        shacl_graph=Graph().parse(MODEL / "shapes.ttl"),
-        inference="none",
-        advanced=False,
+    outcome = cast(
+        "tuple[bool, object, str]",
+        validate(
+            learner,
+            shacl_graph=Graph().parse(MODEL / "shapes.ttl"),
+            inference="none",
+            advanced=False,
+        ),
     )
     report = outcome[1]
     assert isinstance(report, Graph)
