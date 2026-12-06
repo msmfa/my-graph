@@ -12,10 +12,10 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from rdflib import Graph
 
 from engine.app import create_app
 from engine.config import EngineSettings
+from engine.seed import load_fixtures
 from engine.service import Engine
 from engine.store import GraphDBStore, GraphStore, InMemoryStore
 from engine.tests.standin import StandIn
@@ -49,14 +49,7 @@ class Clock:
 
 
 def seed(store: GraphStore) -> None:
-    good = MODEL / "fixtures" / "good"
-    for name, file in (
-        (PACK_GRAPH, "pack.ttl"),
-        (APPROACHES_GRAPH, "approaches.ttl"),
-        (CATALOG_GRAPH, "catalog.ttl"),
-        (f"{BASE}graph/learner/{FIXTURE_LEARNER}", "learner.ttl"),
-    ):
-        store.write(name, Graph().parse(good / file))
+    load_fixtures(store, MODEL, BASE)
 
 
 @pytest.fixture
@@ -68,6 +61,11 @@ def _real_graphdb() -> GraphDBStore:
     """A real GraphDB, in a repository the tests may empty."""
     client = httpx.Client(base_url=os.environ["GRAPHDB_TEST_URL"], timeout=30.0)
     repository = os.environ["GRAPHDB_TEST_REPOSITORY"]
+    if "test" not in repository:
+        # The next line empties the repository: never one that could hold real data.
+        raise RuntimeError(
+            "GRAPHDB_TEST_REPOSITORY must be a repository kept for tests"
+        )
     client.delete(f"/repositories/{repository}/statements").raise_for_status()
     return GraphDBStore(client, repository)
 

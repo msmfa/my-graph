@@ -1,0 +1,2118 @@
+{
+  "components": {
+    "schemas": {
+      "AccommodationView": {
+        "additionalProperties": false,
+        "properties": {
+          "set_at": {
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by": {
+            "title": "Set By",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "set_by",
+          "set_at"
+        ],
+        "title": "AccommodationView",
+        "type": "object"
+      },
+      "AttemptEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
+          "duration_seconds": {
+            "minimum": 0.0,
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ConceptualError",
+                  "Slip",
+                  "Unclassified"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Type"
+          },
+          "explanation_score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation Score"
+          },
+          "hints_used": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Hints Used",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "attempt",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          },
+          "misconception": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Misconception"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "response": {
+            "title": "Response",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "learner_id",
+          "question",
+          "response",
+          "success",
+          "duration_seconds"
+        ],
+        "title": "AttemptEvent",
+        "type": "object"
+      },
+      "ConfidenceRating": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "kind": {
+            "const": "confidence_rating",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "attempt_id",
+          "confidence"
+        ],
+        "title": "ConfidenceRating",
+        "type": "object"
+      },
+      "CorrectionView": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept"
+          },
+          "corrected_at": {
+            "title": "Corrected At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "knows_this",
+              "does_not_know_this",
+              "preference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "concept",
+          "statement",
+          "corrected_at"
+        ],
+        "title": "CorrectionView",
+        "type": "object"
+      },
+      "Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "enum": [
+              "learn",
+              "practise",
+              "explain"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "approach": {
+            "title": "Approach",
+            "type": "string"
+          },
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "decided_at": {
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "decision",
+            "default": "decision",
+            "title": "Kind",
+            "type": "string"
+          },
+          "propensity": {
+            "title": "Propensity",
+            "type": "number"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "target_difficulty": {
+            "title": "Target Difficulty",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "session_id",
+          "concept",
+          "activity",
+          "approach",
+          "alternatives",
+          "propensity",
+          "question",
+          "target_difficulty",
+          "why",
+          "decided_at"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
+      "DecisionRecordView": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "approach": {
+            "title": "Approach",
+            "type": "string"
+          },
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "decided_at": {
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "decision_record",
+            "default": "decision_record",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          },
+          "propensity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propensity"
+          },
+          "reward": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reward"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "learner_id",
+          "concept",
+          "approach",
+          "alternatives",
+          "propensity",
+          "why",
+          "reward",
+          "decided_at"
+        ],
+        "title": "DecisionRecordView",
+        "type": "object"
+      },
+      "DelayedOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "delayed_recall": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Delayed Recall",
+            "type": "number"
+          },
+          "hint_use": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Hint Use",
+            "type": "number"
+          },
+          "kind": {
+            "const": "delayed_outcome",
+            "title": "Kind",
+            "type": "string"
+          },
+          "transfer_success": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Transfer Success",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "decision_id",
+          "delayed_recall",
+          "transfer_success",
+          "hint_use"
+        ],
+        "title": "DelayedOutcome",
+        "type": "object"
+      },
+      "DiagnosticDone": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "diagnostic_done",
+            "default": "diagnostic_done",
+            "title": "Kind",
+            "type": "string"
+          },
+          "placement": {
+            "items": {
+              "$ref": "#/components/schemas/Placed"
+            },
+            "title": "Placement",
+            "type": "array"
+          },
+          "questions_asked": {
+            "title": "Questions Asked",
+            "type": "integer"
+          },
+          "ready": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ready",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions_asked",
+          "placement",
+          "ready"
+        ],
+        "title": "DiagnosticDone",
+        "type": "object"
+      },
+      "DiagnosticQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "asked_so_far": {
+            "title": "Asked So Far",
+            "type": "integer"
+          },
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "kind": {
+            "const": "diagnostic_question",
+            "default": "diagnostic_question",
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "concept",
+          "asked_so_far",
+          "why"
+        ],
+        "title": "DiagnosticQuestion",
+        "type": "object"
+      },
+      "DiagnosticRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "diagnostic_request",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "learner_id",
+          "pack"
+        ],
+        "title": "DiagnosticRequest",
+        "type": "object"
+      },
+      "DoesNotKnowThis": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "kind": {
+            "const": "does_not_know_this",
+            "title": "Kind",
+            "type": "string"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          },
+          "statement": {
+            "default": "I don't know this.",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "pack",
+          "concept"
+        ],
+        "title": "DoesNotKnowThis",
+        "type": "object"
+      },
+      "DueReview": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "due_since": {
+            "title": "Due Since",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "retrievability": {
+            "title": "Retrievability",
+            "type": "number"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept",
+          "label",
+          "topic",
+          "question",
+          "due_since",
+          "retrievability"
+        ],
+        "title": "DueReview",
+        "type": "object"
+      },
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "not_found",
+              "invalid",
+              "store_unavailable"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "const": "error",
+            "default": "error",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "EstimatesUpdated": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/MasteryView"
+            },
+            "title": "Estimates",
+            "type": "array"
+          },
+          "kind": {
+            "const": "estimates_updated",
+            "default": "estimates_updated",
+            "title": "Kind",
+            "type": "string"
+          },
+          "memory": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryView"
+            },
+            "title": "Memory",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "estimates",
+          "memory"
+        ],
+        "title": "EstimatesUpdated",
+        "type": "object"
+      },
+      "HintEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "hint",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "attempt_id"
+        ],
+        "title": "HintEvent",
+        "type": "object"
+      },
+      "KnowsThis": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "kind": {
+            "const": "knows_this",
+            "title": "Kind",
+            "type": "string"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          },
+          "statement": {
+            "default": "I know this.",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "pack",
+          "concept"
+        ],
+        "title": "KnowsThis",
+        "type": "object"
+      },
+      "LearnerCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "learner_created",
+            "default": "learner_created",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "learner_id"
+        ],
+        "title": "LearnerCreated",
+        "type": "object"
+      },
+      "LearnerDeleted": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "learner_deleted",
+            "default": "learner_deleted",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "learner_id"
+        ],
+        "title": "LearnerDeleted",
+        "type": "object"
+      },
+      "LearnerMap": {
+        "additionalProperties": false,
+        "properties": {
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/MapConcept"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "kind": {
+            "const": "map",
+            "default": "map",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          },
+          "requires": {
+            "items": {
+              "$ref": "#/components/schemas/MapLink"
+            },
+            "title": "Requires",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "learner_id",
+          "pack",
+          "version",
+          "concepts",
+          "requires"
+        ],
+        "title": "LearnerMap",
+        "type": "object"
+      },
+      "MapConcept": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mastered": {
+            "title": "Mastered",
+            "type": "boolean"
+          },
+          "mastery": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery"
+          },
+          "next_review_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Review At"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "concept",
+          "label",
+          "mastery",
+          "mastered",
+          "ready",
+          "next_review_at"
+        ],
+        "title": "MapConcept",
+        "type": "object"
+      },
+      "MapLink": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "prerequisite": {
+            "title": "Prerequisite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept",
+          "prerequisite"
+        ],
+        "title": "MapLink",
+        "type": "object"
+      },
+      "MasteryView": {
+        "additionalProperties": false,
+        "properties": {
+          "can_apply": {
+            "title": "Can Apply",
+            "type": "boolean"
+          },
+          "can_explain": {
+            "title": "Can Explain",
+            "type": "boolean"
+          },
+          "can_retain": {
+            "title": "Can Retain",
+            "type": "boolean"
+          },
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "estimated_at": {
+            "title": "Estimated At",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "concept",
+          "label",
+          "probability",
+          "can_explain",
+          "can_apply",
+          "can_retain",
+          "estimated_at"
+        ],
+        "title": "MasteryView",
+        "type": "object"
+      },
+      "MemoryView": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reviewed At"
+          },
+          "next_review_at": {
+            "title": "Next Review At",
+            "type": "string"
+          },
+          "stability_days": {
+            "title": "Stability Days",
+            "type": "number"
+          }
+        },
+        "required": [
+          "concept",
+          "label",
+          "stability_days",
+          "difficulty",
+          "last_reviewed_at",
+          "next_review_at"
+        ],
+        "title": "MemoryView",
+        "type": "object"
+      },
+      "NewAccommodation": {
+        "additionalProperties": false,
+        "properties": {
+          "set_by": {
+            "enum": [
+              "SetByLearner",
+              "SetByParent",
+              "SetByTeacher"
+            ],
+            "title": "Set By",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "ShorterSessions",
+              "FrequentBreaks",
+              "ExtraTime",
+              "ReducedTextDensity",
+              "ReadAloud",
+              "LowDistractionLayout"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "set_by"
+        ],
+        "title": "NewAccommodation",
+        "type": "object"
+      },
+      "NewLearner": {
+        "additionalProperties": false,
+        "properties": {
+          "accommodations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NewAccommodation"
+            },
+            "title": "Accommodations",
+            "type": "array"
+          },
+          "age_band": {
+            "enum": [
+              "Age13to15",
+              "Age16to17",
+              "Age18Plus"
+            ],
+            "title": "Age Band",
+            "type": "string"
+          },
+          "interests": {
+            "default": [],
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "kind": {
+            "const": "new_learner",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "age_band"
+        ],
+        "title": "NewLearner",
+        "type": "object"
+      },
+      "NextStepRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "next_step_request",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "learner_id",
+          "pack"
+        ],
+        "title": "NextStepRequest",
+        "type": "object"
+      },
+      "PackComplete": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "pack_complete",
+            "default": "pack_complete",
+            "title": "Kind",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why"
+        ],
+        "title": "PackComplete",
+        "type": "object"
+      },
+      "Placed": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "concept",
+          "label",
+          "probability"
+        ],
+        "title": "Placed",
+        "type": "object"
+      },
+      "PreferenceChange": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "preference",
+            "title": "Kind",
+            "type": "string"
+          },
+          "preference": {
+            "enum": [
+              "no_interest_analogies",
+              "prefers_direct_explanations",
+              "prefers_guiding_questions",
+              "other"
+            ],
+            "title": "Preference",
+            "type": "string"
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement"
+          }
+        },
+        "required": [
+          "kind",
+          "preference"
+        ],
+        "title": "PreferenceChange",
+        "type": "object"
+      },
+      "Profile": {
+        "additionalProperties": false,
+        "properties": {
+          "accommodations": {
+            "items": {
+              "$ref": "#/components/schemas/AccommodationView"
+            },
+            "title": "Accommodations",
+            "type": "array"
+          },
+          "age_band": {
+            "title": "Age Band",
+            "type": "string"
+          },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionView"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "kind": {
+            "const": "profile",
+            "default": "profile",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          },
+          "mastery": {
+            "items": {
+              "$ref": "#/components/schemas/MasteryView"
+            },
+            "title": "Mastery",
+            "type": "array"
+          },
+          "memory": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryView"
+            },
+            "title": "Memory",
+            "type": "array"
+          },
+          "recent_whys": {
+            "items": {
+              "$ref": "#/components/schemas/WhyView"
+            },
+            "title": "Recent Whys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "learner_id",
+          "age_band",
+          "interests",
+          "accommodations",
+          "mastery",
+          "memory",
+          "corrections",
+          "recent_whys"
+        ],
+        "title": "Profile",
+        "type": "object"
+      },
+      "ReviewQueue": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "review_queue",
+            "default": "review_queue",
+            "title": "Kind",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/DueReview"
+            },
+            "title": "Reviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "learner_id",
+          "reviews"
+        ],
+        "title": "ReviewQueue",
+        "type": "object"
+      },
+      "ReviewsFirst": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "reviews_first",
+            "default": "reviews_first",
+            "title": "Kind",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "due",
+          "why"
+        ],
+        "title": "ReviewsFirst",
+        "type": "object"
+      },
+      "RewardRecorded": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "reward_recorded",
+            "default": "reward_recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reward": {
+            "title": "Reward",
+            "type": "number"
+          }
+        },
+        "required": [
+          "decision_id",
+          "reward"
+        ],
+        "title": "RewardRecorded",
+        "type": "object"
+      },
+      "SelfExplanationGrade": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "self_explanation_grade",
+            "title": "Kind",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "attempt_id",
+          "score"
+        ],
+        "title": "SelfExplanationGrade",
+        "type": "object"
+      },
+      "WhyView": {
+        "additionalProperties": false,
+        "properties": {
+          "decided_at": {
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "why",
+          "decided_at"
+        ],
+        "title": "WhyView",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Tracks what each learner knows, schedules reviews, and chooses how to teach each concept, with a plain-English reason for every choice.",
+    "title": "Learning engine",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/decisions/{decision_id}": {
+      "get": {
+        "operationId": "decision_decisions__decision_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRecordView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "A stored decision: what was chosen, over what, and why"
+      }
+    },
+    "/diagnostic/next": {
+      "post": {
+        "operationId": "diagnostic_next_diagnostic_next_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosticRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "diagnostic_done": "#/components/schemas/DiagnosticDone",
+                      "diagnostic_question": "#/components/schemas/DiagnosticQuestion"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DiagnosticQuestion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DiagnosticDone"
+                    }
+                  ],
+                  "title": "Response Diagnostic Next Diagnostic Next Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "The next placement question, or the placement"
+      }
+    },
+    "/events": {
+      "post": {
+        "operationId": "record_event_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "attempt": "#/components/schemas/AttemptEvent",
+                    "confidence_rating": "#/components/schemas/ConfidenceRating",
+                    "hint": "#/components/schemas/HintEvent",
+                    "self_explanation_grade": "#/components/schemas/SelfExplanationGrade"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AttemptEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HintEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SelfExplanationGrade"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfidenceRating"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimatesUpdated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "An attempt, a hint, a self-explanation grade or a confidence rating"
+      }
+    },
+    "/learners": {
+      "post": {
+        "operationId": "create_learner_learners_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLearner"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "Create a learner profile"
+      }
+    },
+    "/learners/{learner_id}": {
+      "delete": {
+        "operationId": "delete_learner_learners__learner_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "learner_id",
+            "required": true,
+            "schema": {
+              "title": "Learner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "Delete everything held about a learner"
+      }
+    },
+    "/learners/{learner_id}/map": {
+      "get": {
+        "operationId": "learner_map_learners__learner_id__map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "learner_id",
+            "required": true,
+            "schema": {
+              "title": "Learner Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The pack's slug.",
+            "in": "query",
+            "name": "pack",
+            "required": true,
+            "schema": {
+              "description": "The pack's slug.",
+              "title": "Pack",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerMap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "The learner's map of a pack"
+      }
+    },
+    "/learners/{learner_id}/profile": {
+      "get": {
+        "operationId": "profile_learners__learner_id__profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "learner_id",
+            "required": true,
+            "schema": {
+              "title": "Learner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "The profile the learner can see"
+      },
+      "patch": {
+        "operationId": "correct_profile_learners__learner_id__profile_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "learner_id",
+            "required": true,
+            "schema": {
+              "title": "Learner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "does_not_know_this": "#/components/schemas/DoesNotKnowThis",
+                    "knows_this": "#/components/schemas/KnowsThis",
+                    "preference": "#/components/schemas/PreferenceChange"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/KnowsThis"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DoesNotKnowThis"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PreferenceChange"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "A correction from the learner"
+      }
+    },
+    "/learners/{learner_id}/reviews/due": {
+      "get": {
+        "operationId": "reviews_due_learners__learner_id__reviews_due_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "learner_id",
+            "required": true,
+            "schema": {
+              "title": "Learner Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The pack's slug.",
+            "in": "query",
+            "name": "pack",
+            "required": true,
+            "schema": {
+              "description": "The pack's slug.",
+              "title": "Pack",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "The reviews that are due, interleaved by topic"
+      }
+    },
+    "/rewards": {
+      "post": {
+        "operationId": "record_reward_rewards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DelayedOutcome"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardRecorded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "The delayed result of a decision"
+      }
+    },
+    "/sessions/{session_id}/next-step": {
+      "post": {
+        "operationId": "next_step_sessions__session_id__next_step_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NextStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "decision": "#/components/schemas/Decision",
+                      "pack_complete": "#/components/schemas/PackComplete",
+                      "reviews_first": "#/components/schemas/ReviewsFirst"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Decision"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReviewsFirst"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PackComplete"
+                    }
+                  ],
+                  "title": "Response Next Step Sessions  Session Id  Next Step Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such learner, pack, attempt or decision."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not fit the data model."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The graph store could not be reached."
+          }
+        },
+        "summary": "What to do next, how to teach it, and why"
+      }
+    }
+  }
+}

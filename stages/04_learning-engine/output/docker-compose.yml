@@ -1,0 +1,44 @@
+# The engine and GraphDB (free edition), for development on one machine.
+#
+#   docker compose up --build        # from this folder
+#
+# GraphDB's workbench: http://localhost:7200   The engine: http://localhost:8000/docs
+# Both listen on this machine only. GraphDB runs with its security off, which
+# is acceptable only because nothing else can reach it; turn it on, and set
+# GRAPHDB_USER and GRAPHDB_PASSWORD, before it holds a real learner's data.
+services:
+  graphdb:
+    image: ontotext/graphdb:11.5.2
+    ports:
+      - "127.0.0.1:7200:7200"
+    volumes:
+      - graphdb-home:/opt/graphdb/home
+
+  # Creates the two repositories once GraphDB is up, then exits. Both have
+  # reasoning switched off (rule 7 of stage 02's named-graphs.md).
+  graphdb-setup:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      - graphdb
+    volumes:
+      - ./graphdb:/config:ro
+    entrypoint: ["sh", "/config/create-repositories.sh"]
+
+  engine:
+    build:
+      context: ../../..
+      dockerfile: stages/04_learning-engine/output/engine/Dockerfile
+    depends_on:
+      graphdb-setup:
+        condition: service_completed_successfully
+    environment:
+      GRAPHDB_URL: http://graphdb:7200
+      GRAPHDB_REPOSITORY: ${GRAPHDB_REPOSITORY:-learning-platform}
+      GRAPHDB_USER: ${GRAPHDB_USER:-}
+      GRAPHDB_PASSWORD: ${GRAPHDB_PASSWORD:-}
+      BASE_IRI: ${BASE_IRI:-https://learning-platform.example/}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  graphdb-home:

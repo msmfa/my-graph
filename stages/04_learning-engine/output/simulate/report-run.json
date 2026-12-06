@@ -1,0 +1,2110 @@
+{
+  "world": {
+    "approaches": [
+      "worked-example-first",
+      "socratic-contrast",
+      "analogy-led",
+      "retrieval-first"
+    ],
+    "default": "worked-example-first",
+    "bands": [
+      "Age13to15",
+      "Age16to17",
+      "Age18Plus"
+    ],
+    "learners_per_band": 60,
+    "weeks": 24,
+    "lessons_per_week": 3,
+    "joining_weeks": 8,
+    "test_delay_days": 7.0,
+    "scenario": "varied",
+    "best_fit": 0.85,
+    "other_fit": 0.45,
+    "fit_noise": 0.05,
+    "band_leaning": 0.6,
+    "fluency_bonus": 0.15,
+    "speed_spread": 0.5,
+    "learned_floor": 0.25,
+    "learned_gain": 0.7,
+    "relearn_bonus": 0.1,
+    "guess_recall": 0.08
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "learners": 180,
+  "scenarios": {
+    "varied": {
+      "policies": {
+        "fixed-default": {
+          "delayed_recall": {
+            "mean": 0.5432,
+            "standard_error": 0.0023,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.301,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.551,
+            "standard_error": 0.0025,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.3361,
+            "standard_error": 0.0028,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.0983,
+            "standard_error": 0.0084,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.0983,
+            "standard_error": 0.0084
+          },
+          "best_share_by_week": [
+            0.099,
+            0.102,
+            0.091,
+            0.099,
+            0.096,
+            0.101,
+            0.101,
+            0.099,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098,
+            0.098
+          ]
+        },
+        "bandit": {
+          "delayed_recall": {
+            "mean": 0.6122,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.0691,
+              "standard_error": 0.0015
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.4117,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.1107,
+              "standard_error": 0.0025
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4674,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": -0.0836,
+              "standard_error": 0.0017
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4385,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.1024,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.4755,
+            "standard_error": 0.0048,
+            "gain_over_fixed_default": {
+              "mean": 0.3772,
+              "standard_error": 0.0106
+            },
+            "seeds_ahead": 10
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.317,
+            "standard_error": 0.0115
+          },
+          "best_share_by_week": [
+            0.225,
+            0.31,
+            0.309,
+            0.351,
+            0.369,
+            0.393,
+            0.387,
+            0.398,
+            0.404,
+            0.428,
+            0.438,
+            0.448,
+            0.467,
+            0.486,
+            0.495,
+            0.496,
+            0.511,
+            0.508,
+            0.545,
+            0.548,
+            0.555,
+            0.561,
+            0.58,
+            0.572
+          ]
+        },
+        "bandit-no-similar": {
+          "delayed_recall": {
+            "mean": 0.5992,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.056,
+              "standard_error": 0.0012
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.3894,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.0884,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4832,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": -0.0678,
+              "standard_error": 0.0014
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4187,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0825,
+              "standard_error": 0.0018
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.405,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.3067,
+              "standard_error": 0.0073
+            },
+            "seeds_ahead": 10
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.2144,
+            "standard_error": 0.006
+          },
+          "best_share_by_week": [
+            0.208,
+            0.234,
+            0.254,
+            0.277,
+            0.28,
+            0.288,
+            0.301,
+            0.315,
+            0.319,
+            0.336,
+            0.37,
+            0.372,
+            0.396,
+            0.418,
+            0.429,
+            0.441,
+            0.453,
+            0.452,
+            0.474,
+            0.488,
+            0.487,
+            0.502,
+            0.508,
+            0.518
+          ]
+        },
+        "bandit-stand-ins-only": {
+          "delayed_recall": {
+            "mean": 0.5781,
+            "standard_error": 0.0025,
+            "gain_over_fixed_default": {
+              "mean": 0.035,
+              "standard_error": 0.0017
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.3566,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0555,
+              "standard_error": 0.0025
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.5084,
+            "standard_error": 0.0024,
+            "gain_over_fixed_default": {
+              "mean": -0.0426,
+              "standard_error": 0.0018
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.3878,
+            "standard_error": 0.0026,
+            "gain_over_fixed_default": {
+              "mean": 0.0517,
+              "standard_error": 0.0023
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.2893,
+            "standard_error": 0.003,
+            "gain_over_fixed_default": {
+              "mean": 0.191,
+              "standard_error": 0.008
+            },
+            "seeds_ahead": 10
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.2637,
+            "standard_error": 0.0087
+          },
+          "best_share_by_week": [
+            0.225,
+            0.238,
+            0.258,
+            0.249,
+            0.263,
+            0.272,
+            0.267,
+            0.265,
+            0.276,
+            0.284,
+            0.279,
+            0.288,
+            0.286,
+            0.304,
+            0.288,
+            0.289,
+            0.297,
+            0.298,
+            0.305,
+            0.301,
+            0.302,
+            0.306,
+            0.321,
+            0.316
+          ]
+        }
+      },
+      "prior_strength": {
+        "0.0": {
+          "delayed_recall": {
+            "mean": 0.6043,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0611,
+              "standard_error": 0.0018
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.3976,
+            "standard_error": 0.0014,
+            "gain_over_fixed_default": {
+              "mean": 0.0966,
+              "standard_error": 0.0025
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4778,
+            "standard_error": 0.0015,
+            "gain_over_fixed_default": {
+              "mean": -0.0732,
+              "standard_error": 0.0021
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4261,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.09,
+              "standard_error": 0.0024
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.4287,
+            "standard_error": 0.0033,
+            "gain_over_fixed_default": {
+              "mean": 0.3304,
+              "standard_error": 0.0085
+            },
+            "seeds_ahead": 10
+          }
+        },
+        "4.0": {
+          "delayed_recall": {
+            "mean": 0.6122,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.0691,
+              "standard_error": 0.0015
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.4117,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.1107,
+              "standard_error": 0.0025
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4674,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": -0.0836,
+              "standard_error": 0.0017
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4385,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.1024,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.4755,
+            "standard_error": 0.0048,
+            "gain_over_fixed_default": {
+              "mean": 0.3772,
+              "standard_error": 0.0106
+            },
+            "seeds_ahead": 10
+          }
+        },
+        "10.0": {
+          "delayed_recall": {
+            "mean": 0.6191,
+            "standard_error": 0.003,
+            "gain_over_fixed_default": {
+              "mean": 0.076,
+              "standard_error": 0.0032
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.4213,
+            "standard_error": 0.0034,
+            "gain_over_fixed_default": {
+              "mean": 0.1203,
+              "standard_error": 0.0052
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4599,
+            "standard_error": 0.0032,
+            "gain_over_fixed_default": {
+              "mean": -0.0912,
+              "standard_error": 0.0037
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.448,
+            "standard_error": 0.0037,
+            "gain_over_fixed_default": {
+              "mean": 0.1119,
+              "standard_error": 0.0047
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.508,
+            "standard_error": 0.0133,
+            "gain_over_fixed_default": {
+              "mean": 0.4097,
+              "standard_error": 0.0187
+            },
+            "seeds_ahead": 10
+          }
+        },
+        "30.0": {
+          "delayed_recall": {
+            "mean": 0.6316,
+            "standard_error": 0.0034,
+            "gain_over_fixed_default": {
+              "mean": 0.0885,
+              "standard_error": 0.0038
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.4403,
+            "standard_error": 0.0042,
+            "gain_over_fixed_default": {
+              "mean": 0.1393,
+              "standard_error": 0.006
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4455,
+            "standard_error": 0.0036,
+            "gain_over_fixed_default": {
+              "mean": -0.1055,
+              "standard_error": 0.0044
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.466,
+            "standard_error": 0.0044,
+            "gain_over_fixed_default": {
+              "mean": 0.1299,
+              "standard_error": 0.0055
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.5731,
+            "standard_error": 0.0153,
+            "gain_over_fixed_default": {
+              "mean": 0.4748,
+              "standard_error": 0.0211
+            },
+            "seeds_ahead": 10
+          }
+        }
+      }
+    },
+    "one-best": {
+      "policies": {
+        "fixed-default": {
+          "delayed_recall": {
+            "mean": 0.5244,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.2724,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.5731,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.309,
+            "standard_error": 0.0023,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.0,
+            "standard_error": 0.0,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.0,
+            "standard_error": 0.0
+          },
+          "best_share_by_week": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "bandit": {
+          "delayed_recall": {
+            "mean": 0.6339,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": 0.1096,
+              "standard_error": 0.0019
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.4436,
+            "standard_error": 0.0032,
+            "gain_over_fixed_default": {
+              "mean": 0.1712,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4423,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": -0.1308,
+              "standard_error": 0.0021
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4693,
+            "standard_error": 0.0034,
+            "gain_over_fixed_default": {
+              "mean": 0.1604,
+              "standard_error": 0.0024
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.5848,
+            "standard_error": 0.0079,
+            "gain_over_fixed_default": {
+              "mean": 0.5848,
+              "standard_error": 0.0079
+            },
+            "seeds_ahead": 10
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.4448,
+            "standard_error": 0.0206
+          },
+          "best_share_by_week": [
+            0.2,
+            0.338,
+            0.42,
+            0.462,
+            0.5,
+            0.533,
+            0.544,
+            0.558,
+            0.561,
+            0.568,
+            0.568,
+            0.572,
+            0.58,
+            0.589,
+            0.599,
+            0.607,
+            0.615,
+            0.615,
+            0.615,
+            0.636,
+            0.644,
+            0.649,
+            0.646,
+            0.65
+          ]
+        },
+        "bandit-no-similar": {
+          "delayed_recall": {
+            "mean": 0.5986,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.0743,
+              "standard_error": 0.0014
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.3882,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.1158,
+              "standard_error": 0.0015
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4845,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": -0.0885,
+              "standard_error": 0.0015
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4176,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.1086,
+              "standard_error": 0.0017
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.3956,
+            "standard_error": 0.0035,
+            "gain_over_fixed_default": {
+              "mean": 0.3956,
+              "standard_error": 0.0035
+            },
+            "seeds_ahead": 10
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.2059,
+            "standard_error": 0.0064
+          },
+          "best_share_by_week": [
+            0.189,
+            0.218,
+            0.234,
+            0.241,
+            0.279,
+            0.283,
+            0.29,
+            0.297,
+            0.306,
+            0.337,
+            0.365,
+            0.369,
+            0.38,
+            0.408,
+            0.415,
+            0.422,
+            0.441,
+            0.457,
+            0.461,
+            0.466,
+            0.482,
+            0.505,
+            0.501,
+            0.515
+          ]
+        },
+        "bandit-stand-ins-only": {
+          "delayed_recall": {
+            "mean": 0.5893,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0649,
+              "standard_error": 0.0009
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.3752,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.1028,
+              "standard_error": 0.0014
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4955,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": -0.0775,
+              "standard_error": 0.0008
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4046,
+            "standard_error": 0.0024,
+            "gain_over_fixed_default": {
+              "mean": 0.0956,
+              "standard_error": 0.0012
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.3507,
+            "standard_error": 0.0029,
+            "gain_over_fixed_default": {
+              "mean": 0.3507,
+              "standard_error": 0.0029
+            },
+            "seeds_ahead": 10
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.318,
+            "standard_error": 0.011
+          },
+          "best_share_by_week": [
+            0.2,
+            0.249,
+            0.328,
+            0.36,
+            0.367,
+            0.363,
+            0.346,
+            0.353,
+            0.346,
+            0.352,
+            0.349,
+            0.345,
+            0.351,
+            0.349,
+            0.354,
+            0.363,
+            0.348,
+            0.361,
+            0.352,
+            0.355,
+            0.353,
+            0.346,
+            0.35,
+            0.365
+          ]
+        }
+      },
+      "prior_strength": {
+        "0.0": {
+          "delayed_recall": {
+            "mean": 0.6048,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.0804,
+              "standard_error": 0.001
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.3987,
+            "standard_error": 0.0015,
+            "gain_over_fixed_default": {
+              "mean": 0.1263,
+              "standard_error": 0.001
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4772,
+            "standard_error": 0.0015,
+            "gain_over_fixed_default": {
+              "mean": -0.0958,
+              "standard_error": 0.0012
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4269,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.1179,
+              "standard_error": 0.0012
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.4268,
+            "standard_error": 0.0022,
+            "gain_over_fixed_default": {
+              "mean": 0.4268,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          }
+        },
+        "4.0": {
+          "delayed_recall": {
+            "mean": 0.6339,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": 0.1096,
+              "standard_error": 0.0019
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.4436,
+            "standard_error": 0.0032,
+            "gain_over_fixed_default": {
+              "mean": 0.1712,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4423,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": -0.1308,
+              "standard_error": 0.0021
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4693,
+            "standard_error": 0.0034,
+            "gain_over_fixed_default": {
+              "mean": 0.1604,
+              "standard_error": 0.0024
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.5848,
+            "standard_error": 0.0079,
+            "gain_over_fixed_default": {
+              "mean": 0.5848,
+              "standard_error": 0.0079
+            },
+            "seeds_ahead": 10
+          }
+        },
+        "10.0": {
+          "delayed_recall": {
+            "mean": 0.6602,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.1358,
+              "standard_error": 0.0019
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.4853,
+            "standard_error": 0.0024,
+            "gain_over_fixed_default": {
+              "mean": 0.2129,
+              "standard_error": 0.002
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.4111,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": -0.162,
+              "standard_error": 0.002
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.508,
+            "standard_error": 0.0025,
+            "gain_over_fixed_default": {
+              "mean": 0.199,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.728,
+            "standard_error": 0.0069,
+            "gain_over_fixed_default": {
+              "mean": 0.728,
+              "standard_error": 0.0069
+            },
+            "seeds_ahead": 10
+          }
+        },
+        "30.0": {
+          "delayed_recall": {
+            "mean": 0.6919,
+            "standard_error": 0.0023,
+            "gain_over_fixed_default": {
+              "mean": 0.1675,
+              "standard_error": 0.0024
+            },
+            "seeds_ahead": 10
+          },
+          "transfer": {
+            "mean": 0.5332,
+            "standard_error": 0.0023,
+            "gain_over_fixed_default": {
+              "mean": 0.2608,
+              "standard_error": 0.0022
+            },
+            "seeds_ahead": 10
+          },
+          "hint_use": {
+            "mean": 0.374,
+            "standard_error": 0.0022,
+            "gain_over_fixed_default": {
+              "mean": -0.1991,
+              "standard_error": 0.0024
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.5536,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": 0.2447,
+              "standard_error": 0.0028
+            },
+            "seeds_ahead": 10
+          },
+          "best_share": {
+            "mean": 0.8937,
+            "standard_error": 0.0057,
+            "gain_over_fixed_default": {
+              "mean": 0.8937,
+              "standard_error": 0.0057
+            },
+            "seeds_ahead": 10
+          }
+        }
+      }
+    },
+    "default-best": {
+      "policies": {
+        "fixed-default": {
+          "delayed_recall": {
+            "mean": 0.7138,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.5668,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.348,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.5854,
+            "standard_error": 0.0022,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 1.0,
+            "standard_error": 0.0,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 1.0,
+            "standard_error": 0.0
+          },
+          "best_share_by_week": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "bandit": {
+          "delayed_recall": {
+            "mean": 0.6369,
+            "standard_error": 0.0015,
+            "gain_over_fixed_default": {
+              "mean": -0.077,
+              "standard_error": 0.0014
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.4494,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": -0.1174,
+              "standard_error": 0.0021
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4384,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.0904,
+              "standard_error": 0.0013
+            },
+            "seeds_ahead": 10
+          },
+          "reward": {
+            "mean": 0.4742,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": -0.1112,
+              "standard_error": 0.0019
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.5974,
+            "standard_error": 0.0058,
+            "gain_over_fixed_default": {
+              "mean": -0.4026,
+              "standard_error": 0.0058
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.5059,
+            "standard_error": 0.0118
+          },
+          "best_share_by_week": [
+            0.428,
+            0.454,
+            0.492,
+            0.53,
+            0.524,
+            0.545,
+            0.543,
+            0.559,
+            0.559,
+            0.568,
+            0.573,
+            0.581,
+            0.589,
+            0.609,
+            0.607,
+            0.616,
+            0.625,
+            0.623,
+            0.625,
+            0.637,
+            0.649,
+            0.647,
+            0.663,
+            0.658
+          ]
+        },
+        "bandit-no-similar": {
+          "delayed_recall": {
+            "mean": 0.6209,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": -0.093,
+              "standard_error": 0.0006
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.4236,
+            "standard_error": 0.0023,
+            "gain_over_fixed_default": {
+              "mean": -0.1431,
+              "standard_error": 0.0014
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4576,
+            "standard_error": 0.0021,
+            "gain_over_fixed_default": {
+              "mean": 0.1095,
+              "standard_error": 0.0007
+            },
+            "seeds_ahead": 10
+          },
+          "reward": {
+            "mean": 0.4505,
+            "standard_error": 0.0025,
+            "gain_over_fixed_default": {
+              "mean": -0.135,
+              "standard_error": 0.001
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.5116,
+            "standard_error": 0.0023,
+            "gain_over_fixed_default": {
+              "mean": -0.4884,
+              "standard_error": 0.0023
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.4065,
+            "standard_error": 0.0075
+          },
+          "best_share_by_week": [
+            0.41,
+            0.426,
+            0.386,
+            0.418,
+            0.425,
+            0.433,
+            0.433,
+            0.453,
+            0.461,
+            0.466,
+            0.481,
+            0.48,
+            0.501,
+            0.523,
+            0.524,
+            0.529,
+            0.539,
+            0.549,
+            0.56,
+            0.565,
+            0.579,
+            0.586,
+            0.583,
+            0.596
+          ]
+        },
+        "bandit-stand-ins-only": {
+          "delayed_recall": {
+            "mean": 0.6426,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": -0.0712,
+              "standard_error": 0.0007
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.4581,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": -0.1087,
+              "standard_error": 0.0009
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4322,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0841,
+              "standard_error": 0.0007
+            },
+            "seeds_ahead": 10
+          },
+          "reward": {
+            "mean": 0.4824,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": -0.103,
+              "standard_error": 0.0008
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.6339,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": -0.3661,
+              "standard_error": 0.0027
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.5391,
+            "standard_error": 0.0071
+          },
+          "best_share_by_week": [
+            0.428,
+            0.475,
+            0.51,
+            0.534,
+            0.573,
+            0.566,
+            0.585,
+            0.596,
+            0.59,
+            0.608,
+            0.603,
+            0.621,
+            0.63,
+            0.631,
+            0.642,
+            0.646,
+            0.644,
+            0.662,
+            0.666,
+            0.677,
+            0.697,
+            0.703,
+            0.711,
+            0.712
+          ]
+        }
+      },
+      "prior_strength": {
+        "0.0": {
+          "delayed_recall": {
+            "mean": 0.6063,
+            "standard_error": 0.0013,
+            "gain_over_fixed_default": {
+              "mean": -0.1075,
+              "standard_error": 0.001
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.4001,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": -0.1667,
+              "standard_error": 0.0023
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4749,
+            "standard_error": 0.0013,
+            "gain_over_fixed_default": {
+              "mean": 0.1269,
+              "standard_error": 0.0012
+            },
+            "seeds_ahead": 10
+          },
+          "reward": {
+            "mean": 0.4288,
+            "standard_error": 0.0015,
+            "gain_over_fixed_default": {
+              "mean": -0.1566,
+              "standard_error": 0.0017
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.4345,
+            "standard_error": 0.0036,
+            "gain_over_fixed_default": {
+              "mean": -0.5655,
+              "standard_error": 0.0036
+            },
+            "seeds_ahead": 0
+          }
+        },
+        "4.0": {
+          "delayed_recall": {
+            "mean": 0.6369,
+            "standard_error": 0.0015,
+            "gain_over_fixed_default": {
+              "mean": -0.077,
+              "standard_error": 0.0014
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.4494,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": -0.1174,
+              "standard_error": 0.0021
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4384,
+            "standard_error": 0.0017,
+            "gain_over_fixed_default": {
+              "mean": 0.0904,
+              "standard_error": 0.0013
+            },
+            "seeds_ahead": 10
+          },
+          "reward": {
+            "mean": 0.4742,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": -0.1112,
+              "standard_error": 0.0019
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.5974,
+            "standard_error": 0.0058,
+            "gain_over_fixed_default": {
+              "mean": -0.4026,
+              "standard_error": 0.0058
+            },
+            "seeds_ahead": 0
+          }
+        },
+        "10.0": {
+          "delayed_recall": {
+            "mean": 0.6637,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": -0.0501,
+              "standard_error": 0.0008
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.4888,
+            "standard_error": 0.0022,
+            "gain_over_fixed_default": {
+              "mean": -0.078,
+              "standard_error": 0.0012
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.407,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.059,
+              "standard_error": 0.0009
+            },
+            "seeds_ahead": 10
+          },
+          "reward": {
+            "mean": 0.5123,
+            "standard_error": 0.0024,
+            "gain_over_fixed_default": {
+              "mean": -0.0731,
+              "standard_error": 0.0011
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.7347,
+            "standard_error": 0.0037,
+            "gain_over_fixed_default": {
+              "mean": -0.2653,
+              "standard_error": 0.0037
+            },
+            "seeds_ahead": 0
+          }
+        },
+        "30.0": {
+          "delayed_recall": {
+            "mean": 0.6934,
+            "standard_error": 0.0026,
+            "gain_over_fixed_default": {
+              "mean": -0.0204,
+              "standard_error": 0.0012
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.5361,
+            "standard_error": 0.0033,
+            "gain_over_fixed_default": {
+              "mean": -0.0307,
+              "standard_error": 0.0019
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.3722,
+            "standard_error": 0.0027,
+            "gain_over_fixed_default": {
+              "mean": 0.0242,
+              "standard_error": 0.0014
+            },
+            "seeds_ahead": 10
+          },
+          "reward": {
+            "mean": 0.5561,
+            "standard_error": 0.0033,
+            "gain_over_fixed_default": {
+              "mean": -0.0294,
+              "standard_error": 0.0018
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.8953,
+            "standard_error": 0.0071,
+            "gain_over_fixed_default": {
+              "mean": -0.1047,
+              "standard_error": 0.0071
+            },
+            "seeds_ahead": 0
+          }
+        }
+      }
+    },
+    "no-difference": {
+      "policies": {
+        "fixed-default": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 1.0,
+            "standard_error": 0.0,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 1.0,
+            "standard_error": 0.0
+          },
+          "best_share_by_week": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "bandit": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.258,
+            "standard_error": 0.0054,
+            "gain_over_fixed_default": {
+              "mean": -0.742,
+              "standard_error": 0.0054
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.2874,
+            "standard_error": 0.011
+          },
+          "best_share_by_week": [
+            0.4,
+            0.323,
+            0.264,
+            0.275,
+            0.273,
+            0.278,
+            0.27,
+            0.259,
+            0.262,
+            0.258,
+            0.258,
+            0.251,
+            0.246,
+            0.256,
+            0.244,
+            0.254,
+            0.254,
+            0.258,
+            0.248,
+            0.253,
+            0.247,
+            0.252,
+            0.265,
+            0.251
+          ]
+        },
+        "bandit-no-similar": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.3194,
+            "standard_error": 0.0026,
+            "gain_over_fixed_default": {
+              "mean": -0.6806,
+              "standard_error": 0.0026
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.4072,
+            "standard_error": 0.0061
+          },
+          "best_share_by_week": [
+            0.425,
+            0.383,
+            0.385,
+            0.366,
+            0.354,
+            0.332,
+            0.346,
+            0.327,
+            0.334,
+            0.328,
+            0.33,
+            0.301,
+            0.313,
+            0.309,
+            0.31,
+            0.306,
+            0.309,
+            0.303,
+            0.306,
+            0.305,
+            0.305,
+            0.319,
+            0.3,
+            0.308
+          ]
+        },
+        "bandit-stand-ins-only": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.4224,
+            "standard_error": 0.0031,
+            "gain_over_fixed_default": {
+              "mean": -0.5776,
+              "standard_error": 0.0031
+            },
+            "seeds_ahead": 0
+          },
+          "tests_per_run": 10503,
+          "best_share_first_lessons": {
+            "mean": 0.3859,
+            "standard_error": 0.0082
+          },
+          "best_share_by_week": [
+            0.4,
+            0.391,
+            0.376,
+            0.409,
+            0.392,
+            0.4,
+            0.415,
+            0.412,
+            0.404,
+            0.404,
+            0.405,
+            0.414,
+            0.415,
+            0.419,
+            0.429,
+            0.427,
+            0.429,
+            0.439,
+            0.425,
+            0.43,
+            0.446,
+            0.45,
+            0.442,
+            0.458
+          ]
+        }
+      },
+      "prior_strength": {
+        "0.0": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.2471,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": -0.7529,
+              "standard_error": 0.0016
+            },
+            "seeds_ahead": 0
+          }
+        },
+        "4.0": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.258,
+            "standard_error": 0.0054,
+            "gain_over_fixed_default": {
+              "mean": -0.742,
+              "standard_error": 0.0054
+            },
+            "seeds_ahead": 0
+          }
+        },
+        "10.0": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.2564,
+            "standard_error": 0.0088,
+            "gain_over_fixed_default": {
+              "mean": -0.7436,
+              "standard_error": 0.0088
+            },
+            "seeds_ahead": 0
+          }
+        },
+        "30.0": {
+          "delayed_recall": {
+            "mean": 0.5953,
+            "standard_error": 0.0019,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "transfer": {
+            "mean": 0.3693,
+            "standard_error": 0.0016,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "hint_use": {
+            "mean": 0.4937,
+            "standard_error": 0.0018,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "reward": {
+            "mean": 0.4062,
+            "standard_error": 0.002,
+            "gain_over_fixed_default": {
+              "mean": 0.0,
+              "standard_error": 0.0
+            },
+            "seeds_ahead": 0
+          },
+          "best_share": {
+            "mean": 0.2554,
+            "standard_error": 0.0081,
+            "gain_over_fixed_default": {
+              "mean": -0.7446,
+              "standard_error": 0.0081
+            },
+            "seeds_ahead": 0
+          }
+        }
+      }
+    }
+  },
+  "forgetting": {
+    "learners": 60,
+    "weeks": 24,
+    "error_if_never_fitted": 0.4044,
+    "error_by_week": [
+      0.4044,
+      0.4068,
+      0.3998,
+      0.3991,
+      0.3843,
+      0.4186,
+      0.4043,
+      0.3991,
+      0.3923,
+      0.3755,
+      0.3679,
+      0.3683,
+      0.353,
+      0.3351,
+      0.3281,
+      0.3357,
+      0.3255,
+      0.3146,
+      0.3185,
+      0.3038,
+      0.2889,
+      0.2894,
+      0.2922,
+      0.2962,
+      0.2961
+    ],
+    "rank_agreement": 0.691,
+    "reviews_fitted": 17746,
+    "reviews_unfitted": 17378,
+    "recall_at_review_fitted": 0.8801,
+    "recall_at_review_unfitted": 0.876,
+    "target_miss_fitted": 0.0215,
+    "target_miss_unfitted": 0.0262
+  }
+}
