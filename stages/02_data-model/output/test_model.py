@@ -503,6 +503,9 @@ PACK_CASES: dict[str, set[Finding]] = {
     "pack-address-ending-in-a-line-break": {
         Finding("pack-iris", PACK + "source/extra-notes\n"),
     },
+    "pack-address-in-the-middle": {
+        Finding("pack-iris", BASE + "mirror/" + PACK + "source/extra-notes"),
+    },
     "kind-at-another-kinds-address": {
         Finding("pack-iris", PACK + "question/not-a-question"),
     },
@@ -1115,6 +1118,42 @@ def test_a_record_cannot_sit_at_an_address_that_is_not_a_number(segment: str) ->
     for pointer, path, _ in list(learner.triples((None, None, good))):
         learner.add((pointer, path, named))
     assert Finding("learner-iris", str(named)) in learner_findings(ds)
+
+
+# Each kind of thing in a pack, the part of its address that says so, and an
+# address of the right form for some other kind.
+KIND_ADDRESSES: list[tuple[URIRef, str, str]] = [
+    (LP.Topic, "topic/misfiled", "concept/misfiled"),
+    (LP.Concept, "concept/misfiled", "topic/misfiled"),
+    (LP.Misconception, "misconception/misfiled", "concept/misfiled"),
+    (LP.Question, "question/misfiled", "material/misfiled"),
+    (LP.WrongAnswer, "question/misfiled/wrong/1", "question/misfiled"),
+    (LP.TeachingMaterial, "material/misfiled", "question/misfiled"),
+    (LP.ContentBlock, "material/misfiled/block/1", "material/misfiled"),
+    (LP.Source, "source/misfiled", "activity/misfiled"),
+    (LP.DraftingActivity, "activity/misfiled", "agent/misfiled"),
+    (LP.ReviewActivity, "activity/misfiled", "agent/misfiled"),
+    (PROV.Person, "agent/misfiled", "activity/misfiled"),
+    (PROV.SoftwareAgent, "agent/misfiled", "source/misfiled"),
+]
+
+
+@pytest.mark.parametrize(
+    ("kind", "right", "wrong"),
+    KIND_ADDRESSES,
+    ids=[str(kind).rsplit("#", 1)[-1] for kind, _, _ in KIND_ADDRESSES],
+)
+def test_every_kind_in_a_pack_has_its_own_form_of_address(
+    kind: URIRef, right: str, wrong: str
+) -> None:
+    """Whatever else is wrong with a bare node, its address is judged by its kind."""
+    ds = load_dataset()
+    ds.graph(PACK_GRAPH).add((URIRef(PACK + right), RDF.type, kind))
+    assert Finding("pack-iris", PACK + right) not in pack_findings(ds)
+
+    ds = load_dataset()
+    ds.graph(PACK_GRAPH).add((URIRef(PACK + wrong), RDF.type, kind))
+    assert Finding("pack-iris", PACK + wrong) in pack_findings(ds)
 
 
 def test_a_packs_address_is_built_from_its_slug() -> None:

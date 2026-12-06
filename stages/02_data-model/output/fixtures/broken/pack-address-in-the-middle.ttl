@@ -1,0 +1,10 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# an address in a pack starts with the pack's own address. Having the
+# pack's address somewhere in the middle is not enough.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+
+<https://learning-platform.example/mirror/https://learning-platform.example/pack/fixture-differentiation/source/extra-notes> a lp:Source ;
+    lp:citation "Fixture source F (made up for tests)." ;
+    lp:licence "Ours" ;
+    lp:passage "Page 6." .

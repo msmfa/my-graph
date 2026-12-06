@@ -10,8 +10,8 @@ Stage 02 turns the spec's data model into files a graph database can load and th
 | `shapes.ttl` | what each kind of thing must and may hold (SHACL). Every shape refuses any field it does not list |
 | `queries/` | 23 checks that look across nodes, in seven folders by what they read, and the learner map |
 | `named-graphs.md` | which graphs exist, how things are addressed, who may write, which checks read which graphs |
-| `fixtures/` | a made-up 8-concept differentiation pack, two approaches, a catalog and one made-up learner that pass everything; 95 broken files that each break one rule |
-| `test_model.py` | 671 tests |
+| `fixtures/` | a made-up 8-concept differentiation pack, two approaches, a catalog and one made-up learner that pass everything; 96 broken files that each break one rule |
+| `test_model.py` | 684 tests |
 | `cross_check.py`, `cross-check/` | reruns every query on RDF4J, the engine inside GraphDB, and compares |
 
 ## Kinds of thing
@@ -83,5 +83,5 @@ Decided here so the build could go on. Each can be changed; later changes cost m
 17. **Validation runs in our code**, not inside GraphDB, with reasoning switched off in the store.
 18. **Maths is plain text for now** (`6x + 4`). Stage 03 adds the form SymPy checks.
 19. **xAPI:** its result and time terms are used as they are (`xapi:success`, `xapi:response`, `xapi:duration`, `xapi:timeStamp`), placed straight on the attempt. In xAPI's own file three of them belong to a statement's result, not to the statement; that does no harm while reasoning is off (it is, see `named-graphs.md`). It has no relations from a statement to its actor, verb or object, so those are `lp:by`, `lp:about` and a fixed "answered" verb.
-20. **Addresses have a fixed form:** a kind and a plain name or number, checked, so an address cannot reach into another graph. In a learner's graph an address is a kind and a number, or is built from a concept's address, so it cannot carry a name or a diagnosis. In a pack the words of a name are free (`review.md`, item 4). Every time carries its time zone, and a number is plain digits.
+20. **Addresses have a fixed form:** a kind and a plain name or number, checked, so an address cannot reach into another graph. In a learner's graph a record's own part of its address is a kind and a number, so nothing can be written into it; the only words are the learner's id (next choice) and, for an estimate, the concept's name copied from the pack. In a pack the words of a name are free (`review.md`, item 4). Every time carries its time zone, and a number is plain digits.
 21. **Pseudonymous ids** look like `l_7f3k9q2m`. The underscore keeps an id from ever being used as a name elsewhere. The pattern refuses an email address or a full name but cannot stop `l_janesmith`, so the engine must make ids at random.

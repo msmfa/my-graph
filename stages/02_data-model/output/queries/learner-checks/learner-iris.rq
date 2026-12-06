@@ -10,7 +10,8 @@
 #   - node whose address, or an address it points at, has white space in it
 #     (a line break at the end would slip past the other tests).
 # With these, dropping the learner's graph removes every mention of them,
-# and an address cannot carry a name, a date or a diagnosis.
+# and nothing can be written into a record's address: its own part is a
+# kind and a number. (The id itself is only checked for its form.)
 PREFIX lp:   <https://learning-platform.example/ontology#>
 
 SELECT DISTINCT ?node

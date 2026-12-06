@@ -10,8 +10,8 @@ same named graphs and reports any difference. From the workspace root:
     mvn -q -f stages/02_data-model/output/cross-check/pom.xml compile exec:java \
         -Dexec.args="stages/02_data-model/output /tmp/rdflib-rows.tsv"
 
-Two broken fixtures are left out: RDF4J will not even load an address with a
-line break in it. It needs Java 17 and Maven, so it is not part of the test run. It compares
+The broken fixtures whose addresses end in a line break are left out: RDF4J
+will not even load an address with a line break in it. It needs Java 17 and Maven, so it is not part of the test run. It compares
 query results only: the SHACL shapes are checked by pyshacl in our own code,
 whatever the graph store is.
 """
