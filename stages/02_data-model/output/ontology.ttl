@@ -571,6 +571,10 @@ lp:forConcept a owl:ObjectProperty ;
     rdfs:range lp:Concept ;
     skos:definition "The concept that an estimate, memory state, decision or correction is about." .
 
+lp:packGraph a owl:ObjectProperty ;
+    rdfs:label "pack graph" ;
+    skos:definition "The pack-version graph a learner's record was written against: the version of the content the learner saw." .
+
 lp:Attempt a owl:Class ;
     rdfs:label "Attempt" ;
     rdfs:subClassOf xapi:Statement ;

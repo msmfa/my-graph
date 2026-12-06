@@ -1,12 +1,16 @@
-# Check, over a learner graph together with the pack graphs it uses: an
+# Check, over a learner graph together with one pack-version graph: an
 # attempt can only show a misconception of a concept its question assesses.
-# One row per attempt that names some other concept's misconception.
+# One row per attempt, written against this version of the pack, that names
+# some other concept's misconception.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 
 SELECT DISTINCT ?node
 WHERE {
   ?node lp:about ?question ;
         lp:showedMisconception ?misconception .
+  ?node lp:packGraph ?graph .
+  ?pack a lp:SubjectPack ; lp:slug ?slug ; lp:version ?version .
+  FILTER (STR(?graph) = CONCAT("https://learning-platform.example/graph/pack/", ?slug, "/", ?version))
   FILTER NOT EXISTS {
     ?misconception lp:misconceptionOf ?concept .
     ?question lp:assesses ?concept .

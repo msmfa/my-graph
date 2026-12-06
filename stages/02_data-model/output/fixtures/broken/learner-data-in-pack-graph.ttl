@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # learner data never goes in a pack graph.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .
@@ -18,6 +18,7 @@ learner:l-5c1r8t3z a lp:Learner ;
     lp:ageBand lp:Age16to17 .
 
 <https://learning-platform.example/learner/l-5c1r8t3z/attempt/1> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-5c1r8t3z ;
     lp:about <question/power-rule-recall> ;
     xapi:timeStamp "2026-11-11T16:20:00Z"^^xsd:dateTime ;

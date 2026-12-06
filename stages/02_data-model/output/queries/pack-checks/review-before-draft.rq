@@ -1,0 +1,14 @@
+# Check: a review comes after the drafting run it reviewed.
+# One row per review activity that ended before a drafting run it names.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node a lp:ReviewActivity ;
+        prov:endedAtTime ?reviewed ;
+        prov:wasInformedBy ?draft .
+  ?draft prov:endedAtTime ?drafted .
+  FILTER (?reviewed < ?drafted)
+}
+ORDER BY ?node

@@ -25,6 +25,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 from typing import Literal as Kind
 from typing import cast
@@ -33,6 +34,8 @@ import pytest
 from pyshacl import validate  # pyright: ignore[reportUnknownVariableType]
 from rdflib import Dataset, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import OWL, PROV, RDF, RDFS, SH, SKOS
+from rdflib.plugins.sparql import prepareQuery
+from rdflib.plugins.sparql.sparql import Query
 from rdflib.query import ResultRow
 from rdflib.term import Node
 
@@ -57,12 +60,33 @@ APPROACHES_GRAPH = URIRef(BASE + "graph/approaches")
 LEARNER_GRAPH = URIRef(BASE + "graph/learner/" + LEARNER_ID)
 CATALOG_GRAPH = URIRef(BASE + "graph/catalog")
 
+PACK_NODE = URIRef(BASE + "pack/fixture-differentiation")
+NEXT_PACK_GRAPH = URIRef(BASE + "graph/pack/fixture-differentiation/0.2.0")
+
 SHAPES = "shapes"
 MIN_COUNT = SH.MinCountConstraintComponent
 MAX_COUNT = SH.MaxCountConstraintComponent
 ONE_OF = SH.OrConstraintComponent
+ONE_KIND = SH.XoneConstraintComponent
 
-GraphKind = Kind["pack", "learner"]
+GraphKind = Kind["pack", "learner", "approaches", "catalog"]
+GRAPH_OF: dict[GraphKind, URIRef] = {
+    "pack": PACK_GRAPH,
+    "learner": LEARNER_GRAPH,
+    "approaches": APPROACHES_GRAPH,
+    "catalog": CATALOG_GRAPH,
+}
+
+# Which graphs each folder of queries is run over (named-graphs.md).
+QUERY_WORLDS: dict[str, tuple[URIRef, ...]] = {
+    "pack-checks": (PACK_GRAPH,),
+    "publish-checks": (PACK_GRAPH,),
+    "approach-checks": (APPROACHES_GRAPH,),
+    "catalog-checks": (CATALOG_GRAPH,),
+    "learner-checks": (LEARNER_GRAPH,),
+    "learner-pack-checks": (LEARNER_GRAPH, PACK_GRAPH, APPROACHES_GRAPH),
+    "views": (PACK_GRAPH, LEARNER_GRAPH),
+}
 
 
 # --------------------------------------------------------------------------
@@ -70,18 +94,31 @@ GraphKind = Kind["pack", "learner"]
 # --------------------------------------------------------------------------
 
 
+@cache
+def parsed(path: Path) -> Graph:
+    """One Turtle file, read once. Never changed: callers copy what they need."""
+    graph = Graph()
+    graph.parse(path, format="turtle")
+    return graph
+
+
 def load_dataset(broken: str | None = None, into: GraphKind = "pack") -> Dataset:
     """The good fixtures in their named graphs, plus one broken file if asked."""
     ds = Dataset()
     good = FIXTURES / "good"
-    ds.graph(PACK_GRAPH).parse(good / "pack.ttl", format="turtle")
-    ds.graph(APPROACHES_GRAPH).parse(good / "approaches.ttl", format="turtle")
-    ds.graph(PROPOSED_GRAPH).parse(good / "proposed.ttl", format="turtle")
-    ds.graph(LEARNER_GRAPH).parse(good / "learner.ttl", format="turtle")
-    ds.graph(CATALOG_GRAPH).parse(good / "catalog.ttl", format="turtle")
+    files = [
+        (PACK_GRAPH, good / "pack.ttl"),
+        (APPROACHES_GRAPH, good / "approaches.ttl"),
+        (PROPOSED_GRAPH, good / "proposed.ttl"),
+        (LEARNER_GRAPH, good / "learner.ttl"),
+        (CATALOG_GRAPH, good / "catalog.ttl"),
+    ]
     if broken is not None:
-        target = PACK_GRAPH if into == "pack" else LEARNER_GRAPH
-        ds.graph(target).parse(FIXTURES / "broken" / f"{broken}.ttl", format="turtle")
+        files.append((GRAPH_OF[into], FIXTURES / "broken" / f"{broken}.ttl"))
+    for name, path in files:
+        target = ds.graph(name)
+        for triple in parsed(path):
+            target.add(triple)
     return ds
 
 
@@ -100,18 +137,26 @@ def as_default_graph(ds: Dataset, *names: URIRef) -> Graph:
 
 def load_turtle(name: str) -> Graph:
     graph = Graph()
-    graph.parse(OUT / name, format="turtle")
+    for triple in parsed(OUT / name):
+        graph.add(triple)
     return graph
 
 
 def instances(graph: Graph, kind: Node) -> list[URIRef]:
     """The named nodes of one class, in a fixed order."""
-    found = {node for node in graph.subjects(RDF.type, kind) if isinstance(node, URIRef)}
+    found = {
+        node for node in graph.subjects(RDF.type, kind) if isinstance(node, URIRef)
+    }
     return sorted(found, key=str)
 
 
+@cache
+def prepared(query: Path) -> Query:
+    return prepareQuery(query.read_text(encoding="utf-8"))
+
+
 def rows(graph: Graph, query: Path) -> list[ResultRow]:
-    result = graph.query(query.read_text(encoding="utf-8"))
+    result = graph.query(prepared(query))
     return [row for row in result if isinstance(row, ResultRow)]
 
 
@@ -164,7 +209,9 @@ def shacl_results(data: Graph) -> set[ShapeResult]:
 
 
 def shacl_findings(data: Graph) -> set[Finding]:
-    return {Finding(SHAPES, result.node, result.where) for result in shacl_results(data)}
+    return {
+        Finding(SHAPES, result.node, result.where) for result in shacl_results(data)
+    }
 
 
 def query_findings(data: Graph, folder: str) -> set[Finding]:
@@ -177,25 +224,86 @@ def query_findings(data: Graph, folder: str) -> set[Finding]:
     return found
 
 
+def folder_findings(ds: Dataset, folder: str) -> set[Finding]:
+    return query_findings(as_default_graph(ds, *QUERY_WORLDS[folder]), folder)
+
+
 def pack_findings(ds: Dataset) -> set[Finding]:
-    """Everything wrong with the published pack, read with the approaches graph."""
-    pack = as_default_graph(ds, PACK_GRAPH, APPROACHES_GRAPH)
+    """Everything wrong with the published pack.
+
+    The shapes read the pack with the approaches graph, because a teaching
+    material names its approach. The check queries read the pack graph alone.
+    """
     return (
-        shacl_findings(pack)
-        | query_findings(pack, "pack-checks")
-        | query_findings(pack, "publish-checks")
+        shacl_findings(as_default_graph(ds, PACK_GRAPH, APPROACHES_GRAPH))
+        | folder_findings(ds, "pack-checks")
+        | folder_findings(ds, "publish-checks")
     )
 
 
 def learner_findings(ds: Dataset) -> set[Finding]:
     """Everything wrong with the learner graph, alone and against the pack."""
-    learner = as_default_graph(ds, LEARNER_GRAPH)
-    with_pack = as_default_graph(ds, LEARNER_GRAPH, PACK_GRAPH, APPROACHES_GRAPH)
     return (
-        shacl_findings(learner)
-        | query_findings(learner, "learner-checks")
-        | query_findings(with_pack, "learner-pack-checks")
+        shacl_findings(as_default_graph(ds, LEARNER_GRAPH))
+        | folder_findings(ds, "learner-checks")
+        | folder_findings(ds, "learner-pack-checks")
     )
+
+
+def approach_findings(ds: Dataset) -> set[Finding]:
+    """Everything wrong with the approaches graph, read alone."""
+    return shacl_findings(as_default_graph(ds, APPROACHES_GRAPH)) | folder_findings(
+        ds, "approach-checks"
+    )
+
+
+def catalog_findings(ds: Dataset) -> set[Finding]:
+    """Everything wrong with the catalog graph, read alone."""
+    return folder_findings(ds, "catalog-checks")
+
+
+def drafted_world(ds: Dataset) -> Graph:
+    """Drafted content laid over the live pack (named-graphs.md).
+
+    A drafted item takes the place of the live item at the same address, and
+    of everything under that address (its wrong answers or content blocks).
+    That is how a correction to a published item is drafted.
+    """
+    proposed = ds.graph(PROPOSED_GRAPH)
+    drafted = {str(node) for node in proposed.subjects() if isinstance(node, URIRef)}
+    world = Graph()
+    for triple in ds.graph(PACK_GRAPH):
+        subject = str(triple[0])
+        if not any(
+            subject == item or subject.startswith(item + "/") for item in drafted
+        ):
+            world.add(triple)
+    for triple in proposed:
+        world.add(triple)
+    return world
+
+
+def drafted_findings(ds: Dataset) -> set[Finding]:
+    """Everything wrong with the drafted content, publish check included."""
+    world = drafted_world(ds)
+    with_approaches = Graph()
+    for triple in world:
+        with_approaches.add(triple)
+    for triple in ds.graph(APPROACHES_GRAPH):
+        with_approaches.add(triple)
+    return (
+        shacl_findings(with_approaches)
+        | query_findings(world, "pack-checks")
+        | query_findings(world, "publish-checks")
+    )
+
+
+FINDINGS = {
+    "pack": pack_findings,
+    "learner": learner_findings,
+    "approaches": approach_findings,
+    "catalog": catalog_findings,
+}
 
 
 # --------------------------------------------------------------------------
@@ -205,6 +313,11 @@ def learner_findings(ds: Dataset) -> set[Finding]:
 
 def test_good_pack_passes_every_check() -> None:
     assert pack_findings(load_dataset()) == set()
+
+
+def test_good_approaches_and_catalog_pass_every_check() -> None:
+    assert approach_findings(load_dataset()) == set()
+    assert catalog_findings(load_dataset()) == set()
 
 
 def test_good_learner_passes_every_check() -> None:
@@ -230,7 +343,10 @@ def test_every_mastered_concept_has_the_evidence_the_spec_asks_for() -> None:
     world = as_default_graph(ds, LEARNER_GRAPH, PACK_GRAPH)
     mastered = 0
     for estimate in instances(world, LP.MasteryEstimate):
-        flags = [world.value(estimate, flag) for flag in (LP.canExplain, LP.canApply, LP.canRetain)]
+        flags = [
+            world.value(estimate, flag)
+            for flag in (LP.canExplain, LP.canApply, LP.canRetain)
+        ]
         if not all(isinstance(flag, Literal) and flag.toPython() for flag in flags):
             continue
         mastered += 1
@@ -268,6 +384,13 @@ def learner_shape(node: str, path: URIRef) -> Finding:
     return Finding(SHAPES, LEARNER + node, str(path))
 
 
+def approach_shape(node: str, path: URIRef) -> Finding:
+    return Finding(SHAPES, BASE + "approach/" + node, str(path))
+
+
+HTTP_LEARNER = "http://learning-platform.example/learner/" + LEARNER_ID
+
+
 PACK_CASES: dict[str, set[Finding]] = {
     # The rules the stage contract names.
     "prerequisite-cycle": {
@@ -283,7 +406,9 @@ PACK_CASES: dict[str, set[Finding]] = {
         Finding("untagged-questions", PACK + "question/untagged"),
     },
     "misplaced-misconception-tag": {
-        Finding("misplaced-misconception-tags", PACK + "question/stationary-apply/wrong/2"),
+        Finding(
+            "misplaced-misconception-tags", PACK + "question/stationary-apply/wrong/2"
+        ),
     },
     "missing-source": {
         pack_shape("misconception/unsourced", PROV.wasDerivedFrom),
@@ -304,9 +429,6 @@ PACK_CASES: dict[str, set[Finding]] = {
     "unknown-question-type": {
         pack_shape("question/odd-type", LP.questionType),
     },
-    "approach-missing-dimension": {
-        pack_shape(BASE + "approach/no-pacing", LP.pacing),
-    },
     "material-without-blocks": {
         pack_shape("material/empty", LP.hasBlock),
     },
@@ -319,12 +441,25 @@ PACK_CASES: dict[str, set[Finding]] = {
     "wrong-answer-in-two-questions": {
         pack_shape("question/power-rule-recall/wrong/1", MAX_COUNT),
     },
+    "block-in-two-materials": {
+        pack_shape("material/power-rule-worked-example/block/1", MAX_COUNT),
+        Finding(
+            "duplicate-block-order", PACK + "material/power-rule-worked-example/block/1"
+        ),
+        Finding(
+            "duplicate-block-order", PACK + "material/normals-contrasting-case/block/1"
+        ),
+    },
     "wrong-answer-is-correct": {
         Finding("wrong-answer-is-correct", PACK + "question/power-rule-recall/wrong/3"),
     },
     "duplicate-block-order": {
-        Finding("duplicate-block-order", PACK + "material/power-rule-worked-example/block/3"),
-        Finding("duplicate-block-order", PACK + "material/power-rule-worked-example/block/4"),
+        Finding(
+            "duplicate-block-order", PACK + "material/power-rule-worked-example/block/3"
+        ),
+        Finding(
+            "duplicate-block-order", PACK + "material/power-rule-worked-example/block/4"
+        ),
     },
     "topic-cycle": {
         Finding("topic-cycles", PACK + "topic/differentiation"),
@@ -348,10 +483,29 @@ PACK_CASES: dict[str, set[Finding]] = {
     "review-without-draft": {
         pack_shape("activity/review-of-nothing", PROV.wasInformedBy),
     },
+    "software-typed-as-person": {
+        pack_shape("agent/drafting-model", ONE_KIND),
+    },
+    "review-before-its-draft": {
+        Finding("review-before-draft", PACK + "activity/review-too-early"),
+    },
+    # Addresses: everything in a pack sits under the pack's own address.
+    "content-at-another-packs-address": {
+        Finding("pack-iris", BASE + "pack/other-pack/concept/implicit-differentiation"),
+    },
+    "learner-id-at-another-address": {
+        Finding("pack-iris", HTTP_LEARNER),
+        Finding("pack-iris", PACK + "activity/review-b"),
+    },
+    "pack-defines-an-approach": {
+        Finding("pack-graph-strays", PACK + "approach/our-own"),
+    },
     # Privacy: no learner data, and no free-form data, in a pack graph.
     "learner-data-in-pack-graph": {
         Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z"),
         Finding("pack-graph-strays", BASE + "learner/l-5c1r8t3z/attempt/1"),
+        Finding("pack-iris", BASE + "learner/l-5c1r8t3z"),
+        Finding("pack-iris", BASE + "learner/l-5c1r8t3z/attempt/1"),
     },
     "foreign-type-on-pack-node": {
         Finding("pack-graph-strays", PACK + "agent/reviewer-a"),
@@ -360,7 +514,7 @@ PACK_CASES: dict[str, set[Finding]] = {
         Finding("pack-graph-strays", PACK + "concept/loose-idea"),
     },
     "agent-holding-learner-data": {
-        Finding("pack-graph-strays", LEARNER),
+        Finding("pack-iris", LEARNER),
         pack_shape(LEARNER, FOAF.name),
         pack_shape(LEARNER, LP.ageBand),
         pack_shape(LEARNER, LP.statedInterest),
@@ -371,9 +525,10 @@ PACK_CASES: dict[str, set[Finding]] = {
         pack_shape("agent/some-school", MIN_COUNT),  # no activity names it
     },
     "pack-points-at-a-learner": {
-        Finding("pack-graph-strays", PACK + "activity/draft"),
+        Finding("pack-iris", PACK + "activity/draft"),
         pack_shape("activity/draft", PROV.wasAssociatedWith),
         pack_shape(LEARNER, RDFS.label),
+        pack_shape(LEARNER, ONE_KIND),  # what is pointed at is no kind of agent
     },
     "untyped-node-in-pack-graph": {
         Finding("pack-graph-strays", PACK + "note/1"),
@@ -406,6 +561,20 @@ LEARNER_CASES: dict[str, set[Finding]] = {
     "second-learner-in-graph": {
         Finding("several-learners", LEARNER),
         Finding("several-learners", OTHER_LEARNER),
+        learner_shape("/accommodation/1", MAX_COUNT),  # claimed by both learners
+    },
+    # Addresses: a record's address is its kind and a number, nothing more.
+    "attempt-address-holds-a-name": {
+        Finding("learner-iris", LEARNER + "/attempt/alex-example-2010-03-14"),
+    },
+    "accommodation-address-holds-a-diagnosis": {
+        Finding("learner-iris", LEARNER + "/accommodation/adhd-diagnosed"),
+    },
+    "estimate-at-another-address": {
+        Finding("learner-iris", LEARNER + "/mastery/some-other-pack/rational-powers"),
+    },
+    "record-for-another-packs-version": {
+        Finding("pack-version-mismatch", LEARNER + "/attempt/89"),
     },
     "node-outside-the-learner": {
         Finding("learner-iris", OTHER_LEARNER + "/attempt/1"),
@@ -423,7 +592,9 @@ LEARNER_CASES: dict[str, set[Finding]] = {
     # Further rules about what the engine records.
     "dangling-references": {
         Finding("dangling-references", LEARNER + "/attempt/96"),
-        Finding("dangling-references", LEARNER + "/mastery/fixture-differentiation/ghost"),
+        Finding(
+            "dangling-references", LEARNER + "/mastery/fixture-differentiation/ghost"
+        ),
     },
     "misattributed-misconception": {
         Finding("misattributed-misconceptions", LEARNER + "/attempt/95"),
@@ -444,20 +615,43 @@ LEARNER_CASES: dict[str, set[Finding]] = {
         learner_shape("/attempt/94", ONE_OF),
     },
     "probability-out-of-range": {
-        learner_shape("/mastery/fixture-differentiation/rational-powers", LP.probability),
+        learner_shape(
+            "/mastery/fixture-differentiation/rational-powers", LP.probability
+        ),
     },
     "duplicate-mastery-estimate": {
-        Finding("duplicate-learner-state", LEARNER + "/mastery/fixture-differentiation/power-rule"),
+        Finding(
+            "duplicate-learner-state",
+            LEARNER + "/mastery/fixture-differentiation/power-rule",
+        ),
         Finding(
             "duplicate-learner-state",
             LEARNER + "/mastery/fixture-differentiation/power-rule-again",
         ),
+        Finding(
+            "learner-iris",
+            LEARNER + "/mastery/fixture-differentiation/power-rule-again",
+        ),
+    },
+    "mastered-without-evidence": {
+        learner_shape("/mastery/fixture-differentiation/rational-powers", ONE_OF),
+    },
+    "next-review-before-last": {
+        learner_shape(
+            "/memory/fixture-differentiation/rational-powers", LP.lastReviewedAt
+        ),
     },
     "duplicate-memory-state": {
-        Finding("duplicate-learner-state", LEARNER + "/memory/fixture-differentiation/power-rule"),
+        Finding(
+            "duplicate-learner-state",
+            LEARNER + "/memory/fixture-differentiation/power-rule",
+        ),
         Finding(
             "duplicate-learner-state",
             LEARNER + "/memory/fixture-differentiation/power-rule-again",
+        ),
+        Finding(
+            "learner-iris", LEARNER + "/memory/fixture-differentiation/power-rule-again"
         ),
     },
     "correction-without-concept": {
@@ -469,24 +663,67 @@ LEARNER_CASES: dict[str, set[Finding]] = {
 }
 
 
+APPROACH_CASES: dict[str, set[Finding]] = {
+    "approach-missing-dimension": {
+        approach_shape("no-pacing", LP.pacing),
+    },
+    "review-in-the-approaches-graph": {
+        Finding("approach-graph-strays", BASE + "approach/standing-review"),
+        Finding("approach-graph-strays", BASE + "approach/standing-draft"),
+        Finding("approach-graph-strays", BASE + "approach/someone"),
+    },
+    "approach-at-another-address": {
+        Finding("approach-graph-strays", PACK + "approach/elsewhere"),
+    },
+    "note-in-the-approaches-graph": {
+        Finding("approach-graph-strays", BASE + "approach/note"),
+    },
+}
+
+CATALOG_CASES: dict[str, set[Finding]] = {
+    "learner-in-the-catalog": {
+        Finding("catalog-strays", LEARNER),
+    },
+    "two-live-versions": {
+        Finding("catalog-strays", str(PACK_NODE)),
+    },
+    "live-version-of-another-pack": {
+        Finding("catalog-strays", BASE + "pack/other-pack"),
+    },
+    "note-in-the-catalog": {
+        Finding("catalog-strays", str(PACK_NODE)),
+    },
+}
+
+CASES: dict[GraphKind, dict[str, set[Finding]]] = {
+    "pack": PACK_CASES,
+    "learner": LEARNER_CASES,
+    "approaches": APPROACH_CASES,
+    "catalog": CATALOG_CASES,
+}
+ALL_CASES: list[tuple[GraphKind, str]] = [
+    (into, name) for into, cases in CASES.items() for name in sorted(cases)
+]
+
+
 def test_every_broken_fixture_has_a_test() -> None:
-    on_disk = {path.stem for path in (FIXTURES / "broken").glob("*.ttl")}
-    assert on_disk == set(PACK_CASES) | set(LEARNER_CASES)
-    assert not set(PACK_CASES) & set(LEARNER_CASES)
+    on_disk = sorted(path.stem for path in (FIXTURES / "broken").glob("*.ttl"))
+    assert on_disk == sorted(name for _, name in ALL_CASES)
 
 
-@pytest.mark.parametrize("name", sorted(PACK_CASES))
-def test_broken_pack_fixture_fails_only_its_own_check(name: str) -> None:
-    ds = load_dataset(name, into="pack")
-    assert pack_findings(ds) == PACK_CASES[name]
-    assert learner_findings(ds) == set()
+@pytest.mark.parametrize(("into", "name"), ALL_CASES, ids=lambda value: str(value))
+def test_broken_fixture_fails_only_its_own_check(into: GraphKind, name: str) -> None:
+    """Exactly the expected findings in its own graph, and none anywhere else.
 
-
-@pytest.mark.parametrize("name", sorted(LEARNER_CASES))
-def test_broken_learner_fixture_fails_only_its_own_check(name: str) -> None:
-    ds = load_dataset(name, into="learner")
-    assert learner_findings(ds) == LEARNER_CASES[name]
-    assert pack_findings(ds) == set()
+    One exception: a pack's shapes are read with the approaches graph, so
+    a broken approach may also show up there.
+    """
+    ds = load_dataset(name, into=into)
+    for kind, findings in FINDINGS.items():
+        if kind == into:
+            assert findings(ds) == CASES[into][name]
+        elif (into, kind) != ("approaches", "pack"):
+            assert findings(ds) == set(), kind
 
 
 REVIEWED_KINDS = ("Topic", "Concept", "Misconception", "Question", "TeachingMaterial")
@@ -503,7 +740,9 @@ def test_no_kind_of_content_is_published_unreviewed(kind: str) -> None:
 
 def test_learner_address_must_be_built_from_the_pseudonymous_id() -> None:
     ds = load_dataset()
-    ds.graph(LEARNER_GRAPH).set((URIRef(LEARNER), LP.pseudonymousId, Literal("l-someoneelse1")))
+    ds.graph(LEARNER_GRAPH).set(
+        (URIRef(LEARNER), LP.pseudonymousId, Literal("l-someoneelse1"))
+    )
     assert learner_findings(ds) == {Finding("learner-iris", LEARNER)}
 
 
@@ -511,8 +750,12 @@ def test_text_that_looks_like_a_learner_address_is_only_text() -> None:
     """What a learner types, or what a pack says, is never read as a pointer."""
     looks_like_a_pointer = Literal(OTHER_LEARNER + "/attempt/1")
     ds = load_dataset()
-    ds.graph(LEARNER_GRAPH).set((URIRef(LEARNER + "/attempt/1"), XAPI.response, looks_like_a_pointer))
-    ds.graph(PACK_GRAPH).set((URIRef(PACK + "source/specification"), LP.passage, looks_like_a_pointer))
+    ds.graph(LEARNER_GRAPH).set(
+        (URIRef(LEARNER + "/attempt/1"), XAPI.response, looks_like_a_pointer)
+    )
+    ds.graph(PACK_GRAPH).set(
+        (URIRef(PACK + "source/specification"), LP.passage, looks_like_a_pointer)
+    )
     assert learner_findings(ds) == set()
     assert pack_findings(ds) == set()
 
@@ -522,25 +765,208 @@ def test_text_that_looks_like_a_learner_address_is_only_text() -> None:
 # --------------------------------------------------------------------------
 
 
-def test_drafted_content_is_checked_with_the_live_pack_and_held_back_until_reviewed() -> None:
-    """A draft adds to a pack, so it is read together with the live pack.
+def unreviewed(item: str) -> Finding:
+    return Finding("unreviewed-content", PACK + item)
 
-    It must pass the shapes and the pack checks like published content. Only
-    the publish check tells drafted and reviewed content apart.
+
+def test_drafted_content_is_checked_over_the_live_pack_and_held_back_until_reviewed() -> (
+    None
+):
+    """A draft is laid over the live pack and checked like published content.
+
+    It must pass the shapes and the pack checks. Only the publish check
+    tells drafted and reviewed content apart.
     """
-    ds = load_dataset()
-    world = as_default_graph(ds, PROPOSED_GRAPH, PACK_GRAPH, APPROACHES_GRAPH)
-    assert shacl_findings(world) == set()
-    assert query_findings(world, "pack-checks") == set()
-    assert query_findings(world, "publish-checks") == {
-        Finding("unreviewed-content", PACK + "question/power-rule-apply")
-    }
+    assert drafted_findings(load_dataset()) == {unreviewed("question/power-rule-apply")}
 
 
 def test_a_draft_alone_is_not_a_whole_pack() -> None:
     """Why the proposed graph is never checked by itself: it points at the pack."""
     alone = as_default_graph(load_dataset(), PROPOSED_GRAPH)
     assert pack_shape("question/power-rule-apply", LP.assesses) in shacl_findings(alone)
+
+
+def test_a_correction_to_a_published_item_can_be_drafted() -> None:
+    """The draft takes the place of the live item; the two are not added together."""
+    ds = load_dataset()
+    pack, proposed = ds.graph(PACK_GRAPH), ds.graph(PROPOSED_GRAPH)
+    question = URIRef(PACK + "question/power-rule-recall")
+    kept = URIRef(PACK + "question/power-rule-recall/wrong/1")
+    dropped = sorted(set(pack.objects(question, LP.hasWrongAnswer)) - {kept}, key=str)
+    assert dropped
+    # The corrected question, restated in full, with one wrong answer fewer.
+    for triple in pack.triples((question, None, None)):
+        proposed.add(triple)
+    for triple in pack.triples((kept, None, None)):
+        proposed.add(triple)
+    for wrong in dropped:
+        proposed.remove((question, LP.hasWrongAnswer, wrong))
+    proposed.set(
+        (
+            question,
+            LP.prompt,
+            Literal("Differentiate y = x^5 with respect to x. (corrected)"),
+        )
+    )
+    proposed.set((question, PROV.wasGeneratedBy, URIRef(PACK + "activity/draft-2")))
+
+    world = drafted_world(ds)
+    assert list(world.objects(question, LP.prompt)) == [
+        proposed.value(question, LP.prompt)
+    ]
+    for wrong in dropped:
+        assert (wrong, None, None) not in world
+    assert drafted_findings(ds) == {
+        unreviewed("question/power-rule-apply"),
+        unreviewed("question/power-rule-recall"),
+    }
+
+
+def test_a_rejected_draft_stays_held_back() -> None:
+    ds = load_dataset()
+    proposed = ds.graph(PROPOSED_GRAPH)
+    review = URIRef(PACK + "activity/review-of-draft-2")
+    proposed.add((review, RDF.type, LP.ReviewActivity))
+    proposed.add((review, PROV.wasAssociatedWith, URIRef(PACK + "agent/reviewer-a")))
+    proposed.add((review, PROV.wasInformedBy, URIRef(PACK + "activity/draft-2")))
+    proposed.add((review, LP.decision, LP.Rejected))
+    proposed.add((review, PROV.endedAtTime, Literal(at(11, 21, 9, 0))))
+    proposed.set(
+        (URIRef(PACK + "question/power-rule-apply"), PROV.wasGeneratedBy, review)
+    )
+    assert drafted_findings(ds) == {unreviewed("question/power-rule-apply")}
+
+
+# --------------------------------------------------------------------------
+# Kinds of thing stay in their own graph
+# --------------------------------------------------------------------------
+
+PACK_KINDS = (
+    "SubjectPack",
+    "Topic",
+    "Concept",
+    "Misconception",
+    "Question",
+    "WrongAnswer",
+    "TeachingMaterial",
+    "ContentBlock",
+    "Source",
+    "DraftingActivity",
+    "ReviewActivity",
+)
+LEARNER_KINDS = (
+    "Learner",
+    "Accommodation",
+    "Attempt",
+    "MasteryEstimate",
+    "MemoryState",
+    "Decision",
+    "ProfileCorrection",
+)
+AGENT_KINDS = (PROV.Person, PROV.SoftwareAgent, PROV.Organization)
+
+
+@pytest.mark.parametrize("kind", [*LEARNER_KINDS, "TeachingApproach"])
+def test_a_pack_graph_refuses_kinds_that_belong_elsewhere(kind: str) -> None:
+    ds = load_dataset()
+    node = URIRef(PACK + "misplaced/1")
+    ds.graph(PACK_GRAPH).add((node, RDF.type, LP[kind]))
+    assert Finding("pack-graph-strays", str(node)) in pack_findings(ds)
+
+
+@pytest.mark.parametrize(
+    "kind", [*(LP[k] for k in (*PACK_KINDS, "TeachingApproach")), *AGENT_KINDS]
+)
+def test_a_learner_graph_refuses_kinds_that_belong_elsewhere(kind: URIRef) -> None:
+    ds = load_dataset()
+    node = URIRef(LEARNER + "/attempt/99")
+    ds.graph(LEARNER_GRAPH).add((node, RDF.type, kind))
+    assert Finding("learner-graph-strays", str(node)) in learner_findings(ds)
+
+
+@pytest.mark.parametrize(
+    "kind", [*(LP[k] for k in (*PACK_KINDS, *LEARNER_KINDS)), *AGENT_KINDS]
+)
+def test_the_approaches_graph_refuses_kinds_that_belong_elsewhere(kind: URIRef) -> None:
+    ds = load_dataset()
+    node = URIRef(BASE + "approach/misplaced")
+    ds.graph(APPROACHES_GRAPH).add((node, RDF.type, kind))
+    assert Finding("approach-graph-strays", str(node)) in approach_findings(ds)
+
+
+# --------------------------------------------------------------------------
+# A learner's records and the pack version they were written against
+# --------------------------------------------------------------------------
+
+# Learner records that point at pack content, each with a node of the wrong
+# kind to point at instead.
+WRONG_PACK_POINTERS: list[tuple[str, URIRef, str]] = [
+    ("/attempt/1", LP.about, PACK + "concept/power-rule"),
+    ("/attempt/2", LP.showedMisconception, PACK + "concept/power-rule"),
+    ("/decision/1", LP.forConcept, PACK + "topic/finding-derivatives"),
+    ("/decision/1", LP.chosenApproach, PACK + "concept/power-rule"),
+    ("/decision/1", LP.alternative, PACK + "concept/power-rule"),
+    ("/correction/1", LP.forConcept, PACK + "question/power-rule-recall"),
+    (
+        "/mastery/fixture-differentiation/power-rule",
+        LP.forConcept,
+        PACK + "source/teacher-notes",
+    ),
+    (
+        "/memory/fixture-differentiation/power-rule",
+        LP.forConcept,
+        PACK + "source/teacher-notes",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "case", WRONG_PACK_POINTERS, ids=lambda case: f"{case[0]}:{short(case[1])}"
+)
+def test_a_learner_record_must_point_at_the_right_kind_of_content(
+    case: tuple[str, URIRef, str],
+) -> None:
+    node, path, wrong = case
+    ds = load_dataset()
+    ds.graph(LEARNER_GRAPH).set((URIRef(LEARNER + node), path, URIRef(wrong)))
+    assert Finding("dangling-references", LEARNER + node) in learner_findings(ds)
+
+
+def republish_without(ds: Dataset, misconception: URIRef) -> None:
+    """Turn the fixture pack into version 0.2.0, which drops one misconception."""
+    pack = ds.graph(PACK_GRAPH)
+    pack.remove((misconception, None, None))
+    pack.remove((None, None, misconception))
+    pack.set((PACK_NODE, LP.version, Literal("0.2.0")))
+
+
+def test_republishing_a_pack_does_not_turn_a_learners_history_into_errors() -> None:
+    """A record is checked against the pack version it names, and no other."""
+    ds = load_dataset()
+    learner = ds.graph(LEARNER_GRAPH)
+    attempt = URIRef(LEARNER + "/attempt/2")
+    shown = learner.value(attempt, LP.showedMisconception)
+    assert isinstance(shown, URIRef)
+    assert learner.value(attempt, LP.packGraph) == PACK_GRAPH
+
+    republish_without(ds, shown)
+    assert learner_findings(ds) == set()
+
+    # A record written against the new version may not point at what it dropped.
+    learner.set((attempt, LP.packGraph, NEXT_PACK_GRAPH))
+    assert learner_findings(ds) == {
+        Finding("dangling-references", str(attempt)),
+        Finding("misattributed-misconceptions", str(attempt)),
+    }
+
+
+def test_every_record_that_points_at_pack_content_names_a_pack_version() -> None:
+    learner = load_dataset().graph(LEARNER_GRAPH)
+    pointers = (LP.about, LP.forConcept, LP.showedMisconception)
+    pointing = {node for path in pointers for node in learner.subjects(path, None)}
+    assert len(pointing) == 29
+    for node in pointing:
+        assert learner.value(node, LP.packGraph) == PACK_GRAPH, node
 
 
 # --------------------------------------------------------------------------
@@ -593,7 +1019,9 @@ EXPECTED_MAP: dict[str, MapRow] = {
     "first-principles": MapRow(Decimal("0.95"), True, False, at(12, 10, 16, 3)),
     "power-rule": MapRow(Decimal("0.96"), True, False, at(12, 23, 16, 4)),
     # Started but shaky; its one prerequisite is mastered, so it is ready to learn.
-    "differentiating-polynomials": MapRow(Decimal("0.62"), False, True, at(11, 13, 16, 6)),
+    "differentiating-polynomials": MapRow(
+        Decimal("0.62"), False, True, at(11, 13, 16, 6)
+    ),
     # Not started; its one prerequisite is mastered.
     "rational-powers": MapRow(None, mastered=False, ready=True),
     # Two prerequisites, only one of them mastered: not ready.
@@ -654,20 +1082,25 @@ def test_learner_map_for_a_new_learner_offers_only_the_starting_concept() -> Non
 
 
 def test_deleting_a_learner_is_dropping_one_graph() -> None:
-    """True of the fixtures here; the checks make it true of any data.
+    """True of the fixtures here. For other data the checks cover addresses:
 
-    ``pack-graph-strays`` refuses anything in a pack graph that sits at or
-    points at a learner's address, and ``learner-iris`` keeps a learner graph
-    from pointing at another learner (see the broken fixtures).
+    ``pack-iris`` keeps every address in a pack graph under the pack's own,
+    ``approach-graph-strays`` and ``catalog-strays`` do the same for those
+    graphs, and ``learner-iris`` keeps a learner graph from pointing at
+    another learner (see the broken fixtures). No check reads free text, so
+    keeping a learner's id out of the wording of pack content is the
+    reviewer's job.
     """
     ds = load_dataset()
     assert any(LEARNER_ID in str(term) for quad in ds.quads() for term in quad)
 
     ds.remove_graph(ds.graph(LEARNER_GRAPH))
 
-    left = [quad for quad in ds.quads() if any(LEARNER_ID in str(term) for term in quad)]
+    left = [
+        quad for quad in ds.quads() if any(LEARNER_ID in str(term) for term in quad)
+    ]
     assert left == []
-    assert pack_findings(ds) == set()
+    assert pack_findings(ds) == approach_findings(ds) == catalog_findings(ds) == set()
 
 
 def test_catalog_names_the_live_pack_graph() -> None:
@@ -727,7 +1160,9 @@ def data_classes(ontology: Graph) -> set[URIRef]:
     Left out: the abstract parent of all content items, and the classes whose
     members are a fixed list of values declared in the ontology itself.
     """
-    classes = {c for c in ontology.subjects(RDF.type, OWL.Class) if isinstance(c, URIRef)}
+    classes = {
+        c for c in ontology.subjects(RDF.type, OWL.Class) if isinstance(c, URIRef)
+    }
     value_classes = {c for c in classes if (None, RDF.type, c) in ontology}
     return classes - value_classes - {LP.ContentItem}
 
@@ -774,15 +1209,21 @@ def test_every_term_has_one_label_and_a_one_line_definition() -> None:
         definitions = list(ontology.objects(term, SKOS.definition))
         assert len(labels) == 1, f"{term} needs exactly one rdfs:label"
         assert len(definitions) == 1, f"{term} needs exactly one skos:definition"
-        assert "\n" not in str(definitions[0]), f"{term}: the definition must be one line"
+        assert "\n" not in str(definitions[0]), (
+            f"{term}: the definition must be one line"
+        )
         assert str(definitions[0]).strip(), term
 
 
 def test_ontology_uses_one_namespace_for_our_own_terms() -> None:
     ontology = load_turtle("ontology.ttl")
     ours = {s for s in ontology.subjects(RDF.type, None) if isinstance(s, URIRef)}
-    foreign = {s for s in ours if not s.startswith(str(LP)) and s != URIRef(BASE + "ontology")}
-    assert foreign == set(), "the ontology must not declare terms in someone else's namespace"
+    foreign = {
+        s for s in ours if not s.startswith(str(LP)) and s != URIRef(BASE + "ontology")
+    }
+    assert foreign == set(), (
+        "the ontology must not declare terms in someone else's namespace"
+    )
 
 
 def test_nothing_uses_a_term_the_ontology_does_not_declare() -> None:
@@ -797,7 +1238,9 @@ def test_nothing_uses_a_term_the_ontology_does_not_declare() -> None:
         used[fixture.name] = lp_terms(graph)
     for query in sorted(QUERIES.rglob("*.rq")):
         text = query.read_text(encoding="utf-8")
-        used[query.name] = {LP[name] for name in re.findall(r"\blp:([A-Za-z0-9]+)", text)}
+        used[query.name] = {
+            LP[name] for name in re.findall(r"\blp:([A-Za-z0-9]+)", text)
+        }
     assert len(used) > 15
     for where, terms in used.items():
         assert terms - declared == set(), f"{where} uses undeclared terms"
@@ -807,7 +1250,9 @@ def test_good_fixtures_use_every_class_and_property() -> None:
     """If the fixtures skip a term, no test proves the model can hold it."""
     ontology = load_turtle("ontology.ttl")
     ds = load_dataset()
-    world = as_default_graph(ds, PACK_GRAPH, APPROACHES_GRAPH, LEARNER_GRAPH, CATALOG_GRAPH)
+    world = as_default_graph(
+        ds, PACK_GRAPH, APPROACHES_GRAPH, LEARNER_GRAPH, CATALOG_GRAPH
+    )
     instantiated = {o for o in world.objects(None, RDF.type) if isinstance(o, URIRef)}
     assert data_classes(ontology) - instantiated == set()
     used = {p for p in world.predicates() if isinstance(p, URIRef)}
@@ -900,6 +1345,7 @@ EXPECTED_FIELDS: dict[str, dict[str, str]] = {
     },
     "lp:Accommodation": {"lp:accommodationType": "1", "lp:setBy": "1", "lp:setAt": "1"},
     "lp:Attempt": {
+        "lp:packGraph": "1",
         "lp:by": "1",
         "lp:about": "1",
         "lp:during": "?",
@@ -914,6 +1360,7 @@ EXPECTED_FIELDS: dict[str, dict[str, str]] = {
         "lp:showedMisconception": "*",
     },
     "lp:MasteryEstimate": {
+        "lp:packGraph": "1",
         "lp:forLearner": "1",
         "lp:forConcept": "1",
         "lp:probability": "1",
@@ -924,6 +1371,7 @@ EXPECTED_FIELDS: dict[str, dict[str, str]] = {
         "lp:evidence": "*",
     },
     "lp:MemoryState": {
+        "lp:packGraph": "1",
         "lp:forLearner": "1",
         "lp:forConcept": "1",
         "lp:stability": "1",
@@ -932,6 +1380,7 @@ EXPECTED_FIELDS: dict[str, dict[str, str]] = {
         "lp:nextReviewAt": "1",
     },
     "lp:Decision": {
+        "lp:packGraph": "1",
         "lp:forLearner": "1",
         "lp:forConcept": "1",
         "lp:chosenApproach": "1",
@@ -944,6 +1393,7 @@ EXPECTED_FIELDS: dict[str, dict[str, str]] = {
     "lp:ProfileCorrection": {
         "lp:forLearner": "1",
         "lp:forConcept": "?",
+        "lp:packGraph": "?",
         "lp:correctionKind": "1",
         "lp:statement": "1",
         "lp:correctedAt": "1",
@@ -1009,7 +1459,9 @@ def test_every_shape_is_closed() -> None:
         assert (shape, SH.closed, Literal(True)) in shapes, f"{shape} must be closed"
         ignored = shapes.value(shape, SH.ignoredProperties)
         assert ignored is not None
-        assert list(shapes.items(ignored)) == [RDF.type], f"{shape} may ignore rdf:type only"
+        assert list(shapes.items(ignored)) == [RDF.type], (
+            f"{shape} may ignore rdf:type only"
+        )
 
 
 def test_every_class_and_property_of_the_ontology_has_a_shape() -> None:
@@ -1035,8 +1487,12 @@ def test_each_fixed_list_in_the_shapes_matches_the_ontology() -> None:
     whole = 0
     for head in lists:
         allowed = set(shapes.items(head))
-        kinds = {kind for value in allowed for kind in ontology.objects(value, RDF.type)}
-        assert len(kinds) == 1, f"a fixed list mixes value classes: {sorted(map(str, allowed))}"
+        kinds = {
+            kind for value in allowed for kind in ontology.objects(value, RDF.type)
+        }
+        assert len(kinds) == 1, (
+            f"a fixed list mixes value classes: {sorted(map(str, allowed))}"
+        )
         (kind,) = kinds
         members = set(ontology.subjects(RDF.type, kind))
         if allowed == members:
@@ -1068,7 +1524,9 @@ class FieldRule:
         return f"{short(self.node).rsplit('/', 2)[-2]}:{short(self.path)}"
 
 
-def holder(ds: Dataset, kind: URIRef, path: URIRef | None = None) -> tuple[URIRef, URIRef]:
+def holder(
+    ds: Dataset, kind: URIRef, path: URIRef | None = None
+) -> tuple[URIRef, URIRef]:
     """A fixture node of this kind (with this field set), and the graph it is in."""
     for name in (PACK_GRAPH, APPROACHES_GRAPH, LEARNER_GRAPH):
         for node in instances(ds.graph(name), kind):
@@ -1111,7 +1569,9 @@ def broken_rules(ds: Dataset, graph: URIRef, node: URIRef, path: URIRef) -> set[
 
 
 def test_field_rules_cover_the_model() -> None:
-    assert len(FIELD_RULES) == sum(len(fields) for fields in EXPECTED_FIELDS.values()) - 1
+    assert (
+        len(FIELD_RULES) == sum(len(fields) for fields in EXPECTED_FIELDS.values()) - 1
+    )
     assert len(FIELD_RULES) > 100
 
 
@@ -1125,14 +1585,128 @@ def test_a_wrong_kind_of_value_is_refused(rule: FieldRule) -> None:
     assert broken_rules(ds, rule.graph, rule.node, rule.path) - COUNT_RULES != set()
 
 
-@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.count in ("1", "1+")], ids=str)
+# Relations between nodes of one graph, each with an existing node of the
+# wrong kind to point at. A literal is refused by any rule about addresses;
+# only a rule about kinds refuses these.
+CONTENT = (
+    "topic/finding-derivatives",
+    "concept/power-rule",
+    "misconception/power-keeps-power",
+    "question/power-rule-recall",
+    "material/power-rule-worked-example",
+)
+WRONG_POINTERS: list[tuple[str, URIRef, str]] = [
+    (PACK + "topic/finding-derivatives", SKOS.broader, PACK + "concept/power-rule"),
+    (PACK + "topic/finding-derivatives", SKOS.inScheme, PACK + "topic/differentiation"),
+    (PACK + "concept/power-rule", SKOS.broader, PACK + "concept/first-principles"),
+    (PACK + "concept/power-rule", SKOS.inScheme, PACK + "topic/differentiation"),
+    (PACK + "concept/power-rule", LP.requires, PACK + "question/power-rule-recall"),
+    (
+        PACK + "misconception/power-keeps-power",
+        LP.misconceptionOf,
+        PACK + "topic/differentiation",
+    ),
+    (
+        PACK + "question/power-rule-recall",
+        LP.assesses,
+        PACK + "misconception/power-keeps-power",
+    ),
+    (
+        PACK + "question/power-rule-recall",
+        LP.hasWrongAnswer,
+        PACK + "material/power-rule-worked-example/block/1",
+    ),
+    (
+        PACK + "question/power-rule-recall/wrong/1",
+        LP.reveals,
+        PACK + "concept/power-rule",
+    ),
+    (
+        PACK + "material/power-rule-worked-example",
+        LP.teaches,
+        PACK + "topic/differentiation",
+    ),
+    (
+        PACK + "material/power-rule-worked-example",
+        LP.using,
+        PACK + "concept/power-rule",
+    ),
+    (
+        PACK + "material/power-rule-worked-example",
+        LP.hasBlock,
+        PACK + "question/power-rule-recall/wrong/1",
+    ),
+    *(
+        (PACK + item, PROV.wasDerivedFrom, PACK + "concept/first-principles")
+        for item in CONTENT
+    ),
+    *(
+        (PACK + item, PROV.wasGeneratedBy, PACK + "source/teacher-notes")
+        for item in CONTENT
+    ),
+    (PACK + "activity/draft", PROV.wasAssociatedWith, PACK + "source/teacher-notes"),
+    (
+        PACK + "activity/review-accepted",
+        PROV.wasAssociatedWith,
+        PACK + "agent/drafting-model",
+    ),
+    (
+        PACK + "activity/review-accepted",
+        PROV.wasInformedBy,
+        PACK + "activity/review-edited",
+    ),
+    (LEARNER, LP.accommodation, LEARNER + "/attempt/1"),
+    (LEARNER + "/attempt/2", LP.by, LEARNER + "/decision/1"),
+    (LEARNER + "/attempt/2", LP.during, LEARNER + "/attempt/1"),
+    (LEARNER + "/decision/1", LP.forLearner, LEARNER + "/attempt/1"),
+    (LEARNER + "/correction/1", LP.forLearner, LEARNER + "/attempt/1"),
+    (
+        LEARNER + "/mastery/fixture-differentiation/power-rule",
+        LP.forLearner,
+        LEARNER + "/attempt/1",
+    ),
+    (
+        LEARNER + "/mastery/fixture-differentiation/power-rule",
+        LP.evidence,
+        LEARNER + "/decision/1",
+    ),
+    (
+        LEARNER + "/memory/fixture-differentiation/power-rule",
+        LP.forLearner,
+        LEARNER + "/attempt/1",
+    ),
+]
+KIND_RULES = {str(SH.ClassConstraintComponent), str(SH.OrConstraintComponent)}
+
+
+def wrong_pointer_id(case: tuple[str, URIRef, str]) -> str:
+    return f"{case[0].removeprefix(BASE)}:{short(case[1])}"
+
+
+@pytest.mark.parametrize("case", WRONG_POINTERS, ids=wrong_pointer_id)
+def test_a_pointer_to_the_wrong_kind_of_node_is_refused(
+    case: tuple[str, URIRef, str],
+) -> None:
+    node, path, wrong = URIRef(case[0]), case[1], URIRef(case[2])
+    ds = load_dataset()
+    graph = LEARNER_GRAPH if str(node).startswith(LEARNER) else PACK_GRAPH
+    assert (wrong, RDF.type, None) in ds.graph(graph), "the wrong node must exist"
+    ds.graph(graph).set((node, path, wrong))
+    assert broken_rules(ds, graph, node, path) & KIND_RULES != set()
+
+
+@pytest.mark.parametrize(
+    "rule", [r for r in FIELD_RULES if r.count in ("1", "1+")], ids=str
+)
 def test_a_missing_required_field_is_refused(rule: FieldRule) -> None:
     ds = load_dataset()
     ds.graph(rule.graph).remove((rule.node, rule.path, None))
     assert str(MIN_COUNT) in broken_rules(ds, rule.graph, rule.node, rule.path)
 
 
-@pytest.mark.parametrize("rule", [r for r in FIELD_RULES if r.count in ("1", "?")], ids=str)
+@pytest.mark.parametrize(
+    "rule", [r for r in FIELD_RULES if r.count in ("1", "?")], ids=str
+)
 def test_a_second_value_for_a_single_field_is_refused(rule: FieldRule) -> None:
     ds = load_dataset()
     graph = ds.graph(rule.graph)
@@ -1141,12 +1715,16 @@ def test_a_second_value_for_a_single_field_is_refused(rule: FieldRule) -> None:
     assert str(MAX_COUNT) in broken_rules(ds, rule.graph, rule.node, rule.path)
 
 
-@pytest.mark.parametrize("kind", [k for k in EXPECTED_FIELDS if k != "prov:Organization"])
+@pytest.mark.parametrize(
+    "kind", [k for k in EXPECTED_FIELDS if k != "prov:Organization"]
+)
 def test_every_kind_of_node_refuses_a_field_it_does_not_list(kind: str) -> None:
     ds = load_dataset()
     graph, node = holder(ds, full(kind))
     ds.graph(graph).add((node, LP.notAField, Literal("anything")))
-    assert shacl_findings(world_of(ds, graph)) == {Finding(SHAPES, str(node), str(LP.notAField))}
+    assert shacl_findings(world_of(ds, graph)) == {
+        Finding(SHAPES, str(node), str(LP.notAField))
+    }
 
 
 # --------------------------------------------------------------------------
@@ -1190,7 +1768,9 @@ BAD_VALUES: list[tuple[str, str, Node]] = [
     ("lp:Source", "lp:citation", text("")),
     ("lp:Source", "lp:licence", text("")),
     ("lp:Source", "lp:passage", text("")),
+    ("lp:Source", "lp:citation", text(" ")),
     ("prov:Person", "rdfs:label", text("")),
+    ("prov:Person", "rdfs:label", text("  ")),
     ("lp:Learner", "lp:pseudonymousId", text("alex.example@school.example")),
     ("lp:Learner", "lp:pseudonymousId", text("Alex Example")),
     ("lp:Learner", "lp:pseudonymousId", text("l-short")),
@@ -1199,6 +1779,14 @@ BAD_VALUES: list[tuple[str, str, Node]] = [
     ("lp:Learner", "lp:statedInterest", text("x" * 61)),
     ("lp:Attempt", "lp:about", URIRef("urn:something:else")),
     ("lp:Attempt", "lp:about", URIRef(OTHER_LEARNER + "/attempt/1")),
+    ("lp:Attempt", "lp:packGraph", URIRef(BASE + "graph/learner/l-2b8d4w6x")),
+    (
+        "lp:Attempt",
+        "lp:packGraph",
+        URIRef(BASE + "graph/pack/fixture-differentiation/latest"),
+    ),
+    ("lp:Attempt", "lp:packGraph", URIRef(str(PACK_NODE))),
+    ("lp:Attempt", "xapi:duration", Literal("-PT21S", datatype=XSD_NS.duration)),
     ("lp:Attempt", "lp:confidence", number("-0.1")),
     ("lp:Attempt", "lp:confidence", number("1.1")),
     ("lp:Attempt", "lp:hintsUsed", whole(-1)),
@@ -1227,7 +1815,9 @@ def bad_value_id(case: tuple[str, str, Node]) -> str:
 
 
 @pytest.mark.parametrize("case", BAD_VALUES, ids=bad_value_id)
-def test_a_value_the_model_does_not_allow_is_refused(case: tuple[str, str, Node]) -> None:
+def test_a_value_the_model_does_not_allow_is_refused(
+    case: tuple[str, str, Node],
+) -> None:
     kind, path, bad = case
     ds = load_dataset()
     graph, node = holder(ds, full(kind), full(path))
@@ -1239,7 +1829,9 @@ def test_a_value_the_model_does_not_allow_is_refused(case: tuple[str, str, Node]
 def test_a_float_is_not_a_decimal() -> None:
     """Numbers are xsd:decimal. A Python float would be stored as xsd:double."""
     ds = load_dataset()
-    ds.graph(LEARNER_GRAPH).set((estimate_of("power-rule"), LP.probability, Literal(0.96)))
+    ds.graph(LEARNER_GRAPH).set(
+        (estimate_of("power-rule"), LP.probability, Literal(0.96))
+    )
     assert learner_findings(ds) == {
         Finding(SHAPES, str(estimate_of("power-rule")), str(LP.probability))
     }

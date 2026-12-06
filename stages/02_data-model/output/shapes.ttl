@@ -12,6 +12,8 @@
 #
 # Validate with no inference, over the graphs named-graphs.md lists for each
 # kind of graph (a pack is read together with the approaches graph).
+# Addresses (which graph a node may sit in, and under what name) are SPARQL
+# checks too: pack-iris, learner-iris, approach-graph-strays, catalog-strays.
 
 @prefix lp:   <https://learning-platform.example/ontology#> .
 @prefix lps:  <https://learning-platform.example/shapes#> .
@@ -30,12 +32,12 @@
 lps:label a sh:PropertyShape ;
     sh:path skos:prefLabel ;
     sh:minCount 1 ; sh:maxCount 1 ;
-    sh:datatype xsd:string ; sh:minLength 1 .
+    sh:datatype xsd:string ; sh:pattern "\\S" .
 
 lps:definition a sh:PropertyShape ;
     sh:path skos:definition ;
     sh:minCount 1 ; sh:maxCount 1 ;
-    sh:datatype xsd:string ; sh:minLength 1 .
+    sh:datatype xsd:string ; sh:pattern "\\S" .
 
 lps:inPack a sh:PropertyShape ;
     sh:path skos:inScheme ;
@@ -71,10 +73,22 @@ lps:reviewedBy a sh:PropertyShape ;
     sh:minCount 1 ;
     sh:class prov:Person .
 
+# Free text must say something: at least one character that is not a space
+# (sh:pattern "\\S" on every text field).
+
 # Matches any text with white space in it. Used with sh:not on ids, because
 # "$" in a pattern lets a trailing line break through.
 lps:HasWhiteSpace a sh:NodeShape ;
     sh:pattern "\\s" .
+
+# The pack-version graph a learner's record was written against. A pack is
+# republished as a new version, and a record is checked against the version
+# it names (queries/learner-pack-checks/).
+lps:packGraph a sh:PropertyShape ;
+    sh:path lp:packGraph ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:pattern "^https://learning-platform\\.example/graph/pack/[a-z0-9]+(-[a-z0-9]+)*/[0-9]+\\.[0-9]+\\.[0-9]+$" .
 
 lps:forLearner a sh:PropertyShape ;
     sh:path lp:forLearner ;
@@ -147,10 +161,10 @@ lps:QuestionShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path lp:prompt ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     sh:property [ sh:path lp:correctAnswer ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     sh:property [ sh:path lp:difficulty ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 5 ] ;
@@ -172,7 +186,7 @@ lps:WrongAnswerShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path lp:answerText ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     sh:property [ sh:path lp:reveals ;
         sh:class lp:Misconception ] ;
     # A wrong answer belongs to exactly one question.
@@ -210,7 +224,7 @@ lps:ContentBlockShape a sh:NodeShape ;
         sh:not lps:HasWhiteSpace ] ;
     sh:property [ sh:path lp:blockBody ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     # A block belongs to exactly one material.
     sh:property [ sh:path [ sh:inversePath lp:hasBlock ] ;
         sh:minCount 1 ; sh:maxCount 1 ] .
@@ -260,13 +274,13 @@ lps:SourceShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path lp:citation ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     sh:property [ sh:path lp:licence ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     sh:property [ sh:path lp:passage ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] .
+        sh:datatype xsd:string ; sh:pattern "\\S" ] .
 
 lps:DraftingActivityShape a sh:NodeShape ;
     sh:targetClass lp:DraftingActivity ;
@@ -289,14 +303,17 @@ lps:ReviewActivityShape a sh:NodeShape ;
         sh:class lp:DraftingActivity ] .
 
 # Whoever drafted or reviewed is a name tag: a label and nothing more, and
-# only there because some activity names them.
+# only there because some activity names them. An agent is exactly one kind
+# of thing, so the drafting software cannot also be called a person and
+# pass as a reviewer.
 lps:AgentShape a sh:NodeShape ;
     sh:targetClass prov:Person, prov:SoftwareAgent, prov:Organization ;
     sh:targetObjectsOf prov:wasAssociatedWith ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:xone ( [ sh:class prov:Person ] [ sh:class prov:SoftwareAgent ] [ sh:class prov:Organization ] ) ;
     sh:property [ sh:path rdfs:label ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     sh:property [ sh:path [ sh:inversePath prov:wasAssociatedWith ] ;
         sh:minCount 1 ] .
 
@@ -315,7 +332,7 @@ lps:LearnerShape a sh:NodeShape ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:in ( lp:Age13to15 lp:Age16to17 lp:Age18Plus ) ] ;
     sh:property [ sh:path lp:statedInterest ;
-        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 60 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxLength 60 ] ;
     sh:property [ sh:path lp:accommodation ;
         sh:class lp:Accommodation ] .
 
@@ -340,6 +357,7 @@ lps:AccommodationShape a sh:NodeShape ;
 lps:AttemptShape a sh:NodeShape ;
     sh:targetClass lp:Attempt ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:packGraph ;
     sh:property [ sh:path lp:by ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:class lp:Learner ] ;
@@ -362,7 +380,7 @@ lps:AttemptShape a sh:NodeShape ;
         sh:datatype xsd:boolean ] ;
     sh:property [ sh:path xapi:duration ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:duration ] ;
+        sh:datatype xsd:duration ; sh:pattern "^P" ] ;  # not negative
     sh:property [ sh:path lp:confidence ;
         sh:maxCount 1 ;
         sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
@@ -397,6 +415,7 @@ lps:AttemptShape a sh:NodeShape ;
 lps:MasteryEstimateShape a sh:NodeShape ;
     sh:targetClass lp:MasteryEstimate ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:packGraph ;
     sh:property lps:forLearner ;
     sh:property lps:forOneConcept ;
     sh:property [ sh:path lp:probability ;
@@ -415,11 +434,20 @@ lps:MasteryEstimateShape a sh:NodeShape ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:datatype xsd:dateTime ] ;
     sh:property [ sh:path lp:evidence ;
-        sh:or ( [ sh:class lp:Attempt ] [ sh:class lp:ProfileCorrection ] ) ] .
+        sh:or ( [ sh:class lp:Attempt ] [ sh:class lp:ProfileCorrection ] ) ] ;
+    # Saying the learner can explain, apply or retain needs evidence. Whether
+    # the evidence is enough is the engine's rule, not the store's.
+    sh:or (
+        [ sh:property [ sh:path lp:evidence ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path lp:canExplain ; sh:hasValue false ] ;
+          sh:property [ sh:path lp:canApply ; sh:hasValue false ] ;
+          sh:property [ sh:path lp:canRetain ; sh:hasValue false ] ]
+    ) .
 
 lps:MemoryStateShape a sh:NodeShape ;
     sh:targetClass lp:MemoryState ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:packGraph ;
     sh:property lps:forLearner ;
     sh:property lps:forOneConcept ;
     sh:property [ sh:path lp:stability ;
@@ -430,7 +458,7 @@ lps:MemoryStateShape a sh:NodeShape ;
         sh:datatype xsd:decimal ; sh:minInclusive 1 ; sh:maxInclusive 10 ] ;
     sh:property [ sh:path lp:lastReviewedAt ;
         sh:maxCount 1 ;
-        sh:datatype xsd:dateTime ] ;
+        sh:datatype xsd:dateTime ; sh:lessThan lp:nextReviewAt ] ;
     sh:property [ sh:path lp:nextReviewAt ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:datatype xsd:dateTime ] .
@@ -438,6 +466,7 @@ lps:MemoryStateShape a sh:NodeShape ;
 lps:DecisionShape a sh:NodeShape ;
     sh:targetClass lp:Decision ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property lps:packGraph ;
     sh:property lps:forLearner ;
     sh:property lps:forOneConcept ;
     sh:property lps:endedAt ;
@@ -456,7 +485,7 @@ lps:DecisionShape a sh:NodeShape ;
     # Every decision stores its plain-English reason.
     sh:property [ sh:path lp:why ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] ;
     # Filled in later, when the delayed results are known.
     sh:property [ sh:path lp:reward ;
         sh:maxCount 1 ;
@@ -469,17 +498,26 @@ lps:ProfileCorrectionShape a sh:NodeShape ;
     sh:property [ sh:path lp:forConcept ;
         sh:maxCount 1 ;
         sh:nodeKind sh:IRI ; sh:pattern "^https://learning-platform\\.example/pack/" ] ;
+    sh:property [ sh:path lp:packGraph ;
+        sh:maxCount 1 ;
+        sh:nodeKind sh:IRI ;
+        sh:pattern "^https://learning-platform\\.example/graph/pack/[a-z0-9]+(-[a-z0-9]+)*/[0-9]+\\.[0-9]+\\.[0-9]+$" ] ;
     # "I know this" and "I don't know this" must say which concept.
     sh:or (
         [ sh:property [ sh:path lp:correctionKind ; sh:hasValue lp:PreferenceChange ] ]
         [ sh:property [ sh:path lp:forConcept ; sh:minCount 1 ] ]
+    ) ;
+    # A correction about a concept names the pack version it was made against.
+    sh:or (
+        [ sh:property [ sh:path lp:forConcept ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path lp:packGraph ; sh:minCount 1 ] ]
     ) ;
     sh:property [ sh:path lp:correctionKind ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:in ( lp:KnowsThis lp:DoesNotKnowThis lp:PreferenceChange ) ] ;
     sh:property [ sh:path lp:statement ;
         sh:minCount 1 ; sh:maxCount 1 ;
-        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 500 ] ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxLength 500 ] ;
     sh:property [ sh:path lp:correctedAt ;
         sh:minCount 1 ; sh:maxCount 1 ;
         sh:datatype xsd:dateTime ] .

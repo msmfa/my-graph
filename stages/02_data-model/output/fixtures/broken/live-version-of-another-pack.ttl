@@ -1,0 +1,9 @@
+# BROKEN ON PURPOSE. Added to the good catalog fixture, this breaks one rule:
+# a pack's live version is one of its own versions.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix learner: <https://learning-platform.example/learner/> .
+
+pack:other-pack lp:liveGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> .

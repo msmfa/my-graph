@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
 # a teaching approach must set every adaptation dimension; this one has no pacing.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # a review must name the drafting run it reviewed, or the record of who drafted the item is lost.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

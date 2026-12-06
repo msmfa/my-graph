@@ -24,25 +24,13 @@ from rdflib import Graph, Literal
 from rdflib.query import ResultRow
 from rdflib.term import Node
 from test_model import (
-    APPROACHES_GRAPH,
-    LEARNER_CASES,
-    LEARNER_GRAPH,
-    PACK_CASES,
-    PACK_GRAPH,
+    ALL_CASES,
     QUERIES,
+    QUERY_WORLDS,
     GraphKind,
     as_default_graph,
     load_dataset,
 )
-
-# Which graphs each folder of queries is run over (named-graphs.md).
-WORLDS = {
-    "pack-checks": (PACK_GRAPH, APPROACHES_GRAPH),
-    "publish-checks": (PACK_GRAPH, APPROACHES_GRAPH),
-    "learner-checks": (LEARNER_GRAPH,),
-    "learner-pack-checks": (LEARNER_GRAPH, PACK_GRAPH, APPROACHES_GRAPH),
-    "views": (PACK_GRAPH, LEARNER_GRAPH),
-}
 
 
 def plain(value: Node | None) -> str:
@@ -71,16 +59,21 @@ def result_lines(world: Graph, query_text: str) -> list[str]:
 
 
 def main() -> None:
-    scenarios: list[tuple[str, GraphKind]] = [("good", "pack")]
-    scenarios.extend((name, "pack") for name in sorted(PACK_CASES))
-    scenarios.extend((name, "learner") for name in sorted(LEARNER_CASES))
-    for name, into in scenarios:
-        ds = load_dataset(None if name == "good" else name, into)
-        for folder, graphs in WORLDS.items():
+    scenarios: list[tuple[GraphKind, str | None]] = [("pack", None), *ALL_CASES]
+    for into, name in scenarios:
+        ds = load_dataset(name, into)
+        for folder, graphs in QUERY_WORLDS.items():
             world = as_default_graph(ds, *graphs)
             for query in sorted((QUERIES / folder).glob("*.rq")):
                 lines = result_lines(world, query.read_text(encoding="utf-8"))
-                print("\t".join(["Q", name, into, f"{folder}/{query.name}", str(len(lines))]))
+                head = [
+                    "Q",
+                    name or "good",
+                    into,
+                    f"{folder}/{query.name}",
+                    str(len(lines)),
+                ]
+                print("\t".join(head))
                 for line in lines:
                     print(line)
 

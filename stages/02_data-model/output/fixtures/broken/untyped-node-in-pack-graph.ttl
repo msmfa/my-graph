@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # a node of no known kind (a free-form note) is refused.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

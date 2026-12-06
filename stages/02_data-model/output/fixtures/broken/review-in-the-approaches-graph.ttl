@@ -1,0 +1,23 @@
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
+# the approaches graph holds teaching approaches and nothing else. A standing
+# review kept here could be cited by any pack to look reviewed.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+approach:standing-review a lp:ReviewActivity ;
+    prov:wasAssociatedWith approach:someone ;
+    prov:wasInformedBy approach:standing-draft ;
+    lp:decision lp:Accepted ;
+    prov:endedAtTime "2026-11-03T14:30:00Z"^^xsd:dateTime .
+
+approach:standing-draft a lp:DraftingActivity ;
+    prov:wasAssociatedWith approach:someone ;
+    prov:endedAtTime "2026-11-02T09:00:00Z"^^xsd:dateTime .
+
+approach:someone a prov:Person ;
+    rdfs:label "Someone" .

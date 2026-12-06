@@ -1,0 +1,37 @@
+# Check: the catalog says which version of each pack is live, and nothing
+# else. One row per subject that:
+#   - says anything other than lp:liveGraph;
+#   - is not a pack's address, .../pack/{slug};
+#   - names a live graph that is not one of that pack's own version graphs,
+#     .../graph/pack/{slug}/{version};
+#   - names more than one live graph.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  {
+    ?node ?property ?anyValue .
+    FILTER (?property != lp:liveGraph)
+  }
+  UNION
+  {
+    ?node lp:liveGraph ?graph .
+    FILTER (!isIRI(?node)
+         || !REGEX(STR(?node), "^https://learning-platform\\.example/pack/[a-z0-9]+(-[a-z0-9]+)*$"))
+  }
+  UNION
+  {
+    ?node lp:liveGraph ?graph .
+    BIND (CONCAT("https://learning-platform.example/graph/pack/",
+                 STRAFTER(STR(?node), "https://learning-platform.example/pack/"), "/") AS ?versions)
+    FILTER (!isIRI(?graph)
+         || !STRSTARTS(STR(?graph), ?versions)
+         || !REGEX(STRAFTER(STR(?graph), ?versions), "^[0-9]+\\.[0-9]+\\.[0-9]+$"))
+  }
+  UNION
+  {
+    ?node lp:liveGraph ?graph , ?otherGraph .
+    FILTER (?graph != ?otherGraph)
+  }
+}
+ORDER BY ?node

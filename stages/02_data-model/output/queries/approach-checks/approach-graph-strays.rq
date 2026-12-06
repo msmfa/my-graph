@@ -1,0 +1,24 @@
+# Check: the approaches graph holds teaching approaches and nothing else.
+# One row per node that is not a teaching approach, has any other type as
+# well, or does not sit under .../approach/. shapes.ttl then checks each
+# approach field by field.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  {
+    ?node a ?type .
+    FILTER (?type != lp:TeachingApproach)
+  }
+  UNION
+  {
+    ?node ?anyProperty ?anyValue .
+    FILTER NOT EXISTS { ?node a lp:TeachingApproach }
+  }
+  UNION
+  {
+    ?node ?anyProperty ?anyValue .
+    FILTER (!isIRI(?node) || !STRSTARTS(STR(?node), "https://learning-platform.example/approach/"))
+  }
+}
+ORDER BY ?node

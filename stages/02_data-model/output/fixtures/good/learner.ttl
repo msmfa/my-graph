@@ -34,6 +34,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 # --------------------------------------------------------------- decisions
 
 <decision/1> a lp:Decision ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:first-principles ;
     lp:chosenApproach approach:worked-example-first ;
@@ -44,6 +45,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     prov:endedAtTime "2026-10-01T16:00:00Z"^^xsd:dateTime .
 
 <decision/2> a lp:Decision ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:power-rule ;
     lp:chosenApproach approach:worked-example-first ;
@@ -55,6 +57,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # No reward yet: the spaced review and transfer results are not in.
 <decision/3> a lp:Decision ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:differentiating-polynomials ;
     lp:chosenApproach approach:socratic-contrast ;
@@ -65,6 +68,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # A second decision for the same concept: the first approach did not suit it.
 <decision/4> a lp:Decision ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:differentiating-polynomials ;
     lp:chosenApproach approach:worked-example-first ;
@@ -77,6 +81,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # The diagnostic: no teaching decision was in play.
 <attempt/1> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:gradient-recall ;
     xapi:timeStamp "2026-09-28T16:10:00Z"^^xsd:dateTime ;
@@ -88,6 +93,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # A diagnostic question far ahead: wrong, with a low-scoring explanation.
 <attempt/2> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:nature-explain ;
     xapi:timeStamp "2026-09-28T16:14:00Z"^^xsd:dateTime ;
@@ -102,6 +108,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # Gradient of a curve: explained, transferred, and kept three weeks later.
 <attempt/3> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:gradient-explain ;
     xapi:timeStamp "2026-09-29T16:05:00Z"^^xsd:dateTime ;
@@ -113,6 +120,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:explanationScore 0.9 .
 
 <attempt/4> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:gradient-transfer ;
     xapi:timeStamp "2026-09-29T16:09:00Z"^^xsd:dateTime ;
@@ -123,6 +131,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:hintsUsed 0 .
 
 <attempt/5> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:gradient-recall ;
     xapi:timeStamp "2026-10-20T16:02:00Z"^^xsd:dateTime ;
@@ -134,6 +143,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # First principles, taught under decision 1.
 <attempt/6> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:first-principles-recall ;
     lp:during <decision/1> ;
@@ -145,6 +155,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:hintsUsed 1 .
 
 <attempt/7> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:first-principles-explain ;
     lp:during <decision/1> ;
@@ -157,6 +168,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:explanationScore 0.85 .
 
 <attempt/8> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:first-principles-transfer ;
     xapi:timeStamp "2026-10-05T16:12:00Z"^^xsd:dateTime ;
@@ -167,6 +179,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:hintsUsed 0 .
 
 <attempt/9> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:first-principles-recall ;
     xapi:timeStamp "2026-10-26T16:03:00Z"^^xsd:dateTime ;
@@ -178,6 +191,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # The power rule, taught under decision 2.
 <attempt/10> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:power-rule-recall ;
     lp:during <decision/2> ;
@@ -189,6 +203,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:hintsUsed 0 .
 
 <attempt/11> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:power-rule-explain ;
     lp:during <decision/2> ;
@@ -201,6 +216,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:explanationScore 0.9 .
 
 <attempt/12> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:power-rule-transfer ;
     xapi:timeStamp "2026-10-09T16:11:00Z"^^xsd:dateTime ;
@@ -211,6 +227,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:hintsUsed 0 .
 
 <attempt/13> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:power-rule-recall ;
     xapi:timeStamp "2026-11-03T16:04:00Z"^^xsd:dateTime ;
@@ -223,6 +240,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 # Sums and constant multiples, under decision 3. Confident and wrong: the
 # answer matches a tagged wrong answer. Right the next day.
 <attempt/14> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:polynomial-apply ;
     lp:during <decision/3> ;
@@ -236,6 +254,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:showedMisconception misconception:constant-stays .
 
 <attempt/15> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:polynomial-apply ;
     lp:during <decision/3> ;
@@ -252,12 +271,14 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:correctionKind lp:KnowsThis ;
     lp:forConcept concept:gradient-of-a-curve ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:statement "I already know this from GCSE." ;
     lp:correctedAt "2026-09-28T16:30:00Z"^^xsd:dateTime .
 
 # -------------------------------------------------------- mastery estimates
 
 <mastery/fixture-differentiation/gradient-of-a-curve> a lp:MasteryEstimate ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:gradient-of-a-curve ;
     lp:probability 0.97 ;
@@ -266,6 +287,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:evidence <attempt/1>, <attempt/3>, <attempt/4>, <attempt/5>, <correction/1> .
 
 <mastery/fixture-differentiation/first-principles> a lp:MasteryEstimate ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:first-principles ;
     lp:probability 0.95 ;
@@ -274,6 +296,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:evidence <attempt/6>, <attempt/7>, <attempt/8>, <attempt/9> .
 
 <mastery/fixture-differentiation/power-rule> a lp:MasteryEstimate ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:power-rule ;
     lp:probability 0.96 ;
@@ -284,6 +307,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 # Shaky: one wrong and one right answer, nothing explained, transferred or
 # kept over time yet.
 <mastery/fixture-differentiation/differentiating-polynomials> a lp:MasteryEstimate ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:differentiating-polynomials ;
     lp:probability 0.62 ;
@@ -293,6 +317,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 
 # Tried in the diagnostic and missed; its prerequisites are not in place.
 <mastery/fixture-differentiation/nature-of-stationary-points> a lp:MasteryEstimate ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:nature-of-stationary-points ;
     lp:probability 0.08 ;
@@ -303,6 +328,7 @@ learner:l-7f3k9q2m a lp:Learner ;
 # ----------------------------------------------------------- memory states
 
 <memory/fixture-differentiation/gradient-of-a-curve> a lp:MemoryState ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:gradient-of-a-curve ;
     lp:stability 60.0 ;
@@ -311,6 +337,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:nextReviewAt "2026-12-19T16:02:00Z"^^xsd:dateTime .
 
 <memory/fixture-differentiation/first-principles> a lp:MemoryState ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:first-principles ;
     lp:stability 45.0 ;
@@ -319,6 +346,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:nextReviewAt "2026-12-10T16:03:00Z"^^xsd:dateTime .
 
 <memory/fixture-differentiation/power-rule> a lp:MemoryState ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:power-rule ;
     lp:stability 50.0 ;
@@ -327,6 +355,7 @@ learner:l-7f3k9q2m a lp:Learner ;
     lp:nextReviewAt "2026-12-23T16:04:00Z"^^xsd:dateTime .
 
 <memory/fixture-differentiation/differentiating-polynomials> a lp:MemoryState ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:differentiating-polynomials ;
     lp:stability 1.8 ;

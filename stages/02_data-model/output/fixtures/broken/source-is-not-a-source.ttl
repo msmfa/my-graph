@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # prov:wasDerivedFrom must point at a Source, not at any other node.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # a question whose wrong answers reveal no misconception (it has none at all).
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

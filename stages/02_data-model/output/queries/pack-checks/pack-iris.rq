@@ -1,0 +1,40 @@
+# Check: everything in a pack graph sits under the pack's own address, and
+# points only at the pack's own content, at a teaching approach, or at a
+# term of the ontology. One row per:
+#   - pack whose address is not .../pack/{its slug};
+#   - node that is not the pack and does not sit under the pack's address
+#     (so no learner's address, no other pack's, no address elsewhere);
+#   - node that points at an address outside those three places.
+# With this, no pack graph can name a learner by address, and two packs can
+# never claim the same content.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT DISTINCT ?node
+WHERE {
+  {
+    ?node a lp:SubjectPack ;
+          lp:slug ?slug .
+    FILTER (STR(?node) != CONCAT("https://learning-platform.example/pack/", STR(?slug)))
+  }
+  UNION
+  {
+    ?node ?anyProperty ?anyValue .
+    FILTER NOT EXISTS {
+      ?pack a lp:SubjectPack .
+      FILTER (?node = ?pack || STRSTARTS(STR(?node), CONCAT(STR(?pack), "/")))
+    }
+  }
+  UNION
+  {
+    ?node ?property ?target .
+    FILTER (isIRI(?target) && ?property != rdf:type)
+    FILTER (!STRSTARTS(STR(?target), "https://learning-platform.example/approach/"))
+    FILTER (!STRSTARTS(STR(?target), "https://learning-platform.example/ontology#"))
+    FILTER NOT EXISTS {
+      ?pack a lp:SubjectPack .
+      FILTER (?target = ?pack || STRSTARTS(STR(?target), CONCAT(STR(?pack), "/")))
+    }
+  }
+}
+ORDER BY ?node

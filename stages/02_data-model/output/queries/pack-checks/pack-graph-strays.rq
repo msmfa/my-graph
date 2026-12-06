@@ -1,9 +1,10 @@
-# Check: a pack graph (or the proposed-content graph) holds only pack content.
-# One row per node that:
-#   - has a type the model does not allow in a pack graph (learner data, say);
-#   - has none of the allowed kinds at all (a free-form note);
-#   - sits at a learner's address, or points at one.
-# shapes.ttl then checks every allowed kind field by field.
+# Check: a pack graph (or drafted content laid over one) holds only pack
+# content. One row per node that:
+#   - has a type the model does not allow in a pack graph (learner data, say,
+#     or a teaching approach, which belongs in the approaches graph);
+#   - has none of the allowed kinds at all (a free-form note).
+# shapes.ttl then checks every allowed kind field by field, and pack-iris.rq
+# checks where each node sits.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 PREFIX prov: <http://www.w3.org/ns/prov#>
@@ -14,7 +15,7 @@ WHERE {
     ?node a ?type .
     FILTER (?type NOT IN (
       lp:SubjectPack, lp:Topic, lp:Concept, lp:Misconception, lp:Question,
-      lp:WrongAnswer, lp:TeachingApproach, lp:TeachingMaterial, lp:ContentBlock,
+      lp:WrongAnswer, lp:TeachingMaterial, lp:ContentBlock,
       lp:Source, lp:DraftingActivity, lp:ReviewActivity,
       skos:ConceptScheme, skos:Concept,
       prov:Person, prov:SoftwareAgent, prov:Organization
@@ -27,24 +28,11 @@ WHERE {
       ?node a ?kind .
       FILTER (?kind IN (
         lp:SubjectPack, lp:Topic, lp:Concept, lp:Misconception, lp:Question,
-        lp:WrongAnswer, lp:TeachingApproach, lp:TeachingMaterial, lp:ContentBlock,
+        lp:WrongAnswer, lp:TeachingMaterial, lp:ContentBlock,
         lp:Source, lp:DraftingActivity, lp:ReviewActivity,
         prov:Person, prov:SoftwareAgent, prov:Organization
       ))
     }
-  }
-  UNION
-  {
-    ?node ?anyProperty ?anyValue .
-    FILTER (STRSTARTS(STR(?node), "https://learning-platform.example/learner/")
-         || STRSTARTS(STR(?node), "https://learning-platform.example/graph/learner/"))
-  }
-  UNION
-  {
-    ?node ?anyProperty ?target .
-    FILTER (isIRI(?target))
-    FILTER (STRSTARTS(STR(?target), "https://learning-platform.example/learner/")
-         || STRSTARTS(STR(?target), "https://learning-platform.example/graph/learner/"))
   }
 }
 ORDER BY ?node

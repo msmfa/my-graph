@@ -1,20 +1,28 @@
-# Check, over a learner graph together with the pack graphs it uses and the
+# Check, over a learner graph together with one pack-version graph and the
 # approaches graph: everything a learner graph points at exists.
 # One row per attempt, estimate, memory state, decision or correction that
-# names a question, concept, misconception or teaching approach which is not
-# there, or is not of that kind.
+# names a question, concept or misconception which is not in the pack
+# version the record was written against, or is not of that kind; and per
+# decision that names a teaching approach which is not there.
+# A record written against another version of the pack is left alone: it
+# is checked against that version.
 PREFIX lp:   <https://learning-platform.example/ontology#>
 
 SELECT DISTINCT ?node
 WHERE {
-  { ?node lp:about ?target .               FILTER NOT EXISTS { ?target a lp:Question } }
+  {
+    VALUES (?property ?kind) {
+      (lp:about lp:Question) (lp:forConcept lp:Concept) (lp:showedMisconception lp:Misconception)
+    }
+    ?node ?property ?target .
+    ?node lp:packGraph ?graph .
+    ?pack a lp:SubjectPack ; lp:slug ?slug ; lp:version ?version .
+    FILTER (STR(?graph) = CONCAT("https://learning-platform.example/graph/pack/", ?slug, "/", ?version))
+    FILTER NOT EXISTS { ?target a ?kind }
+  }
   UNION
-  { ?node lp:forConcept ?target .          FILTER NOT EXISTS { ?target a lp:Concept } }
+  { ?node lp:chosenApproach ?target . FILTER NOT EXISTS { ?target a lp:TeachingApproach } }
   UNION
-  { ?node lp:showedMisconception ?target . FILTER NOT EXISTS { ?target a lp:Misconception } }
-  UNION
-  { ?node lp:chosenApproach ?target .      FILTER NOT EXISTS { ?target a lp:TeachingApproach } }
-  UNION
-  { ?node lp:alternative ?target .         FILTER NOT EXISTS { ?target a lp:TeachingApproach } }
+  { ?node lp:alternative ?target .    FILTER NOT EXISTS { ?target a lp:TeachingApproach } }
 }
 ORDER BY ?node

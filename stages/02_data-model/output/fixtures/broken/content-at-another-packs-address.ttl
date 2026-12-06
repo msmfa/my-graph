@@ -1,0 +1,21 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# a pack's content sits under that pack's address, so two packs can never
+# claim the same concept.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<https://learning-platform.example/pack/other-pack/concept/implicit-differentiation> a lp:Concept ;
+    skos:prefLabel "Implicit differentiation" ;
+    skos:definition "Differentiating an equation that is not solved for y." ;
+    skos:inScheme pack:fixture-differentiation ;
+    skos:broader <topic/finding-derivatives> ;
+    lp:requires <concept/power-rule> ;
+    prov:wasDerivedFrom <source/specification> ;
+    prov:wasGeneratedBy <activity/review-accepted> .

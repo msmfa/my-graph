@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # a review is a person's decision; the drafting model cannot review its own work.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

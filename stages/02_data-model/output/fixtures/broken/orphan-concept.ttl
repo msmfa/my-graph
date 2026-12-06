@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # a concept with no prerequisite link in either direction cannot be placed on the map.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

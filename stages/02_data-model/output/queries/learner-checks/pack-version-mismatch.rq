@@ -1,0 +1,14 @@
+# Check: a record names a version of the pack its content came from.
+# One row per record that points at one pack's content while naming a
+# version graph of another pack.
+PREFIX lp:   <https://learning-platform.example/ontology#>
+
+SELECT DISTINCT ?node
+WHERE {
+  ?node lp:packGraph ?graph ;
+        ?property ?target .
+  FILTER (isIRI(?target) && STRSTARTS(STR(?target), "https://learning-platform.example/pack/"))
+  BIND (STRBEFORE(STRAFTER(STR(?target), "https://learning-platform.example/pack/"), "/") AS ?slug)
+  FILTER (!STRSTARTS(STR(?graph), CONCAT("https://learning-platform.example/graph/pack/", ?slug, "/")))
+}
+ORDER BY ?node

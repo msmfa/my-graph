@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # a teaching material with no content blocks has nothing to show.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

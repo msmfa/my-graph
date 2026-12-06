@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # an agent that drafted or reviewed nothing has no business in a pack graph, and may hold a label only.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

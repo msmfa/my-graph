@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # an item that only a drafting activity produced may sit in the proposed graph, never in a published pack.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

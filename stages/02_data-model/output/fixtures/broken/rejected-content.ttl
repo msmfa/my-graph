@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # an item whose review decision was Rejected may not be published.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

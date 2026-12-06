@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # a person node in a pack graph is a name tag for a drafter or reviewer; it cannot carry a learner's details or sit at a learner's address.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

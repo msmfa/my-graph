@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # every node in a pack graph is one of the model's own kinds. A bare SKOS
 # concept is none of them, so no shape would ever check its fields.
 

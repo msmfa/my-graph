@@ -1,0 +1,21 @@
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
+# every teaching approach sits under the approaches address.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<https://learning-platform.example/pack/fixture-differentiation/approach/elsewhere> a lp:TeachingApproach ;
+    skos:prefLabel "An approach at a pack's address" ;
+    lp:startsFrom lp:ConcreteFirst ;
+    lp:stepSize lp:MediumSteps ;
+    lp:dialogueStyle lp:Direct ;
+    lp:usesInterestAnalogies false ;
+    lp:usesContrastingCases false ;
+    lp:usesErroneousExamples false ;
+    lp:interleavingDose lp:NoInterleaving ;
+    lp:pacing lp:SteadyPace ;
+    lp:sessionLength lp:MediumSession .

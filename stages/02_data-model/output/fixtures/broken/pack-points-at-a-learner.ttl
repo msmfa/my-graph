@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # nothing in a pack graph may point at a learner.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

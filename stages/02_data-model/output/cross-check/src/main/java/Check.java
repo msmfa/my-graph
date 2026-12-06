@@ -46,12 +46,19 @@ public class Check {
   static final String OTHER_ID = "l-9z9z9z9z";
   static final IRI OTHER_LEARNER = VF.createIRI(BASE + "graph/learner/" + OTHER_ID);
 
+  /** Which graphs each folder of queries is run over (named-graphs.md). */
   static final Map<String, List<IRI>> WORLDS = Map.of(
-      "pack-checks", List.of(PACK, APPROACHES),
-      "publish-checks", List.of(PACK, APPROACHES),
+      "pack-checks", List.of(PACK),
+      "publish-checks", List.of(PACK),
+      "approach-checks", List.of(APPROACHES),
+      "catalog-checks", List.of(CATALOG),
       "learner-checks", List.of(LEARNER),
       "learner-pack-checks", List.of(LEARNER, PACK, APPROACHES),
       "views", List.of(PACK, LEARNER));
+
+  /** Which graph a broken fixture is added to. */
+  static final Map<String, IRI> GRAPH_OF = Map.of(
+      "pack", PACK, "learner", LEARNER, "approaches", APPROACHES, "catalog", CATALOG);
 
   public static void main(String[] args) throws Exception {
     Path out = Path.of(args[0]);
@@ -115,7 +122,7 @@ public class Check {
       c.add(new StringReader(other), "", RDFFormat.TURTLE, OTHER_LEARNER);
       if (!scenario.equals("good")) {
         Path broken = out.resolve("fixtures/broken").resolve(scenario + ".ttl");
-        c.add(broken.toFile(), null, RDFFormat.TURTLE, into.equals("pack") ? PACK : LEARNER);
+        c.add(broken.toFile(), null, RDFFormat.TURTLE, GRAPH_OF.get(into));
       }
     }
     return repo;

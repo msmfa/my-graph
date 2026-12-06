@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good pack fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
 # topics nest; a topic cannot sit inside itself, however long the loop.
 
 @base <https://learning-platform.example/pack/fixture-differentiation/> .

@@ -1,0 +1,11 @@
+# BROKEN ON PURPOSE. Added to the good approaches fixture, this breaks one rule:
+# the approaches graph holds teaching approaches and nothing else.
+
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+approach:note rdfs:comment "Works well for Alex in 12B." .

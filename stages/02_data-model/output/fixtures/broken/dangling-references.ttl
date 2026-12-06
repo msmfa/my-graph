@@ -1,4 +1,4 @@
-# BROKEN ON PURPOSE. Added to the good learner fixture, this must fail one check:
+# BROKEN ON PURPOSE. Added to the good learner fixture, this breaks one rule:
 # a learner graph may only point at things that exist in the pack: this question and this concept do not.
 
 @base <https://learning-platform.example/learner/l-7f3k9q2m/> .
@@ -16,6 +16,7 @@
 @prefix misconception: <https://learning-platform.example/pack/fixture-differentiation/misconception/> .
 
 <attempt/96> a lp:Attempt ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:by learner:l-7f3k9q2m ;
     lp:about question:does-not-exist ;
     xapi:timeStamp "2026-11-12T16:20:00Z"^^xsd:dateTime ;
@@ -26,6 +27,7 @@
     lp:errorType lp:Unclassified .
 
 <mastery/fixture-differentiation/ghost> a lp:MasteryEstimate ;
+    lp:packGraph <https://learning-platform.example/graph/pack/fixture-differentiation/0.1.0> ;
     lp:forLearner learner:l-7f3k9q2m ;
     lp:forConcept concept:ghost ;
     lp:probability 0.5 ;

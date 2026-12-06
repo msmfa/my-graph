@@ -1,0 +1,22 @@
+# BROKEN ON PURPOSE. Added to the good pack fixture, this breaks one rule:
+# everything in a pack graph sits under the pack's own address. This reviewer
+# sits at a look-alike of a learner's address (http, not https), which would
+# put the learner's id into a public graph that is never changed.
+
+@base <https://learning-platform.example/pack/fixture-differentiation/> .
+@prefix lp:   <https://learning-platform.example/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix pack: <https://learning-platform.example/pack/> .
+@prefix approach: <https://learning-platform.example/approach/> .
+
+<http://learning-platform.example/learner/l-7f3k9q2m> a prov:Person ;
+    rdfs:label "Reviewer B" .
+
+<activity/review-b> a lp:ReviewActivity ;
+    prov:wasAssociatedWith <http://learning-platform.example/learner/l-7f3k9q2m> ;
+    prov:wasInformedBy <activity/draft> ;
+    lp:decision lp:Accepted ;
+    prov:endedAtTime "2026-11-04T10:00:00Z"^^xsd:dateTime .
